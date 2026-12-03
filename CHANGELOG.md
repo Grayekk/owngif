@@ -2,6 +2,17 @@
 
 Wszystkie istotne zmiany w tym projekcie. Format: [Keep a Changelog](https://keepachangelog.com/pl/1.1.0/), wersje: [Semantic Versioning](https://semver.org/lang/pl/).
 
+## [1.0.1] - 2026-12-03
+
+### Zmienione
+- Rozmiar, liczba klatek na sekundę, długość, kolory i profile mają własną zakładkę „Rozmiar”. W zakładce „Zapis” zostały: format, pobieranie, udostępnianie i projekt. Nad przyciskiem „Pobierz” jest podsumowanie wymiarów, liczby klatek i wagi.
+- Przycisk „Jak obrazek” ustawia rozmiar i proporcje takie jak w obrazku.
+
+### Poprawione
+- Podgląd nie jest już ściśnięty ani rozciągnięty, gdy brakuje miejsca w pionie (np. koło wyglądało jak elipsa).
+- Rozmyte tło jest naprawdę rozmyte, bez widocznych „kafelków” przy ostrych krawędziach.
+- „Jak w czacie” rysuje się od nowa po zmianie szerokości okna, także w pauzie.
+
 ## [1.0.0] - 2026-12-03
 
 ### Dodane
@@ -58,4 +69,5 @@ Wszystkie istotne zmiany w tym projekcie. Format: [Keep a Changelog](https://kee
   - `node --test`: silnik, płynność pętli, prawdziwe GIF-y, profile, projekty.
   - Testy w przeglądarce (Playwright).
 
+[1.0.1]: https://github.com/Grayekk/owngif/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/Grayekk/owngif/releases/tag/v1.0.0

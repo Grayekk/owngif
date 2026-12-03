@@ -152,18 +152,22 @@ try {
   await writeFile(join(FIX, gif.name), gif.bytes);
 
   // profile, waga, ostrzeżenia, „Dopasuj do limitu”, paczka Twitch
+  ok(/128 × 128 px · 40 klatek/.test(await page.textContent('#save-sum')), 'podsumowanie przy pobieraniu: ' + await page.textContent('#save-sum'));
+  await page.click('#tab-size');
   await page.waitForFunction(() => /KB/.test(document.getElementById('weight-t').textContent), null, { timeout: 30000 });
   ok(/256 KB/.test(await page.textContent('#weight-t')), 'licznik wagi z limitem Discorda: ' + (await page.textContent('#weight-t')).trim());
   await page.click('[data-profile="twitch"]');
   ok(await page.textContent('#pv-size') === '112 × 112', 'profil Twitch: 112 × 112');
+  await page.click('#tab-save');
   ok(await page.locator('#pack').isVisible(), 'przycisk paczki Twitch');
   await page.click('#tab-fx');
   await page.selectOption('#fx-add', 'blink'); await page.click('#fx-add-go');
   await page.locator('#layers .layer:last-child input[data-k="n"]').fill('8');
-  await page.click('#tab-save');
+  await page.click('#tab-size');
   ok((await page.textContent('#warns')).includes('3 razy na sekundę'), 'ostrzeżenie o miganiu (Twitch)');
   await page.locator('#layers .layer:last-child [data-rm]').click({ force: true }).catch(() => {});
   await page.evaluate(() => { const S = window.OwnGIF.S; S.P.effects = S.P.effects.filter(e => e.type !== 'blink'); window.OwnGIF.renderLayers(); window.OwnGIF.changed(); });
+  await page.click('#tab-save');
   const zipDl = await download(page, '#pack');
   const zip = await JSZip.loadAsync(zipDl.bytes);
   const names = Object.keys(zip.files).sort();
@@ -176,14 +180,16 @@ try {
   ok(packOk, 'każdy plik paczki: właściwy rozmiar, < 512 KB, ≤ 60 klatek');
   await writeFile(join(FIX, zipDl.name), zipDl.bytes);
   // ciężka emotka Discorda → „Dopasuj do limitu”
+  await page.click('#tab-size');
   await page.click('[data-profile="discord"]');
   await page.evaluate(() => { const S = window.OwnGIF.S; S.P.out.fps = 50; S.P.out.dur = 4; S.P.out.dither = true; S.P.bg.type = 'blur'; window.OwnGIF.changed(); });
-  await page.click('#tab-fx'); await page.click('[data-preset="rainbow"]'); await page.click('#tab-save');
+  await page.click('#tab-fx'); await page.click('[data-preset="rainbow"]'); await page.click('#tab-size');
   await page.waitForSelector('#fit:not([hidden])', { timeout: 60000 });
   ok(true, 'ponad limit: pojawia się „Dopasuj do limitu”');
   await page.click('#fit');
   await page.waitForSelector('#fit-res:not([hidden])', { timeout: 120000 });
   ok(/mieści się|fits/.test(await page.textContent('#fit-res')), 'dopasowano: ' + (await page.textContent('#fit-res')).replace(/\s+/g, ' ').slice(0, 140));
+  await page.click('#tab-save');
   const fitted = await download(page, '#dl');
   ok(fitted.bytes.length <= 256 * 1024 && H.parseGif(fitted.bytes).width === 128, 'emotka po dopasowaniu ≤ 256 KiB (' + fitted.bytes.length + ' B)');
   await writeFile(join(FIX, 'discord-dopasowana.gif'), fitted.bytes);
@@ -220,11 +226,23 @@ try {
   await p5.click('#sl-trans input[value="slide"]', { force: true });
   await p5.locator('#sl-per').fill('1');
   ok(await p5.evaluate(() => window.OwnGIF.E.loopDuration(window.OwnGIF.S.P)) === 3, 'pętla = 3 slajdy × 1 s');
-  await p5.click('#tab-save');
+  await p5.click('#tab-size');
   ok(await p5.locator('#o-dur-sl').isVisible() && !(await p5.locator('#o-dur-f').isVisible()), 'długość pokazu z czasu na slajd');
+  await p5.click('#tab-save');
   const sgif = H.parseGif((await download(p5, '#dl')).bytes);
   ok(sgif.frames === 60, 'GIF pokazu: 60 klatek (3 s × 20 fps)');
   if (SHOTS) await p5.screenshot({ path: join(SHOTS, 'slides.png') });
+
+  // „Jak obrazek” i proporcje podglądu
+  await p5.click('#tab-size');
+  await p5.click('#o-orig');
+  const L1 = await p5.evaluate(() => [window.OwnGIF.S.L.W, window.OwnGIF.S.L.H, window.OwnGIF.S.P.frame.aspect]);
+  ok(L1[2] === 'auto' && Math.max(L1[0], L1[1]) === 200, '„Jak obrazek”: ' + L1[0] + ' × ' + L1[1]);
+  await p5.evaluate(() => { window.OwnGIF.S.P.frame.aspect = '9:16'; window.OwnGIF.S.P.out.size = 1280; window.OwnGIF.changed(); });
+  const box = await p5.locator('#pv').boundingBox();
+  ok(Math.abs(box.width / box.height - 9 / 16) < 0.02, 'podgląd 9:16 bez zniekształceń (' + Math.round(box.width) + ' × ' + Math.round(box.height) + ')');
+  await p5.evaluate(() => { window.OwnGIF.S.P.frame.aspect = '1:1'; window.OwnGIF.S.P.out.size = 128; window.OwnGIF.changed(); });
+  await p5.click('#tab-save');
 
   // formaty
   await p5.evaluate(() => window.OwnGIF.fmtReady);
@@ -245,7 +263,9 @@ try {
     await writeFile(join(FIX, webm.name), webm.bytes);
   }
   await p5.click('#fmt input[value="png"]', { force: true });
+  await p5.click('#tab-size');
   ok(await p5.locator('#gif-only').isHidden(), 'ustawienia GIF ukryte dla innych formatów');
+  await p5.click('#tab-save');
   const pz = await download(p5, '#dl');
   const pzip = await JSZip.loadAsync(pz.bytes), pnames = Object.keys(pzip.files);
   const p0 = await pzip.file(pnames.sort()[0]).async('uint8array');

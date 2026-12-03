@@ -101,7 +101,12 @@ body.has-image .work{grid-template-columns:minmax(0,1fr) 420px;padding-top:8px}
 .pv{position:relative;display:grid;place-items:center;min-height:240px;padding:12px;border-radius:12px;background-color:var(--chk-b);background-image:conic-gradient(var(--chk-a) 25%,transparent 0 50%,var(--chk-a) 0 75%,transparent 0);background-size:20px 20px}
 .pv.bg-dark{background:#313338}
 .pv.bg-light{background:#fff}
-.pv canvas{display:block;max-width:100%;max-height:min(52vh,460px);width:auto;height:auto;image-rendering:auto}
+.pv{--pvmax:min(52vh,460px)}
+.pv canvas{display:block;max-width:100%;height:auto;image-rendering:auto}
+.size-row{display:flex;gap:8px}
+.size-row input{flex:1;min-width:0}
+.size-row .btn{flex:none;white-space:nowrap}
+.save-sum{margin:4px 0 8px}
 .pv .pv-size{position:absolute;right:8px;bottom:8px;padding:2px 8px;border-radius:999px;background:rgba(0,0,0,.6);color:#fff;font-size:12px;font-weight:650;font-variant-numeric:tabular-nums}
 .ctl{display:flex;align-items:center;gap:6px}
 .ctl input[type=range]{flex:1}
@@ -316,7 +321,7 @@ kbd{display:inline-block;min-width:24px;padding:1px 6px;border:1px solid var(--l
   body.has-image .stage{position:sticky;top:0;z-index:30;margin:0 calc(-1 * max(3vw,14px));padding:8px max(3vw,14px);background:var(--bg);border-bottom:1px solid var(--line);border-radius:0;box-shadow:0 6px 16px rgba(0,0,0,.08)}
   body.has-image .stage>.card{padding:8px;box-shadow:none}
   .pv{min-height:0;padding:6px}
-  .pv canvas{max-height:30vh}
+  .pv{--pvmax:30vh}
   .stage .more{display:none}
   body.show-more .stage .more{display:block}
   .ptabs{position:sticky;top:0}

@@ -43,6 +43,7 @@ Wrzucasz obrazek, wybierasz ruch, np. obrót, podskok, drżenie albo tęczę, i 
 | **Kadr i tło** | Przycinanie z podglądem, proporcje (dowolne, 1:1, 4:3, 16:9, 9:16), maska koła, margines i „zmieść ruch w kadrze”. Tło może być przezroczyste, w kolorze albo rozmyte z obrazka. |
 | **Przezroczystość GIF** | Kolor pod wygładzonymi krawędziami (ciemny/jasny Discord, Twitch, własny), więc wokół emotki nie ma obwódki. |
 | **Podgląd** | Podgląd na żywo z pauzą i przewijaniem klatek. „Jak w czacie” pokazuje emotkę w rozmiarach 22, 48 i 128 px na jasnym i ciemnym tle. |
+| **Rozmiar** | Osobna zakładka „Rozmiar”: dowolny rozmiar w px (dłuższy bok), przycisk „Jak obrazek”, klatki na sekundę, długość, powtórzenia, liczba kolorów i dithering. |
 | **Profile** | Emotka Discord (128 × 128, do 256 KB), Emotka Twitch (112 × 112, ≤ 60 klatek, < 1 MB, paczka 112/56/28 px w ZIP, ostrzeżenie o miganiu), Awatar, GIF do wiadomości (480 px), Story/TikTok (MP4 9:16). |
 | **Waga pliku** | Licznik wagi z limitem profilu. „Dopasuj do limitu” wyszukiwaniem binarnym zmniejsza kolejno liczbę kolorów, FPS, długość i rozmiar, a potem pokazuje, co zmienił. |
 | **Zapis** | GIF, MP4 (WebCodecs), WebM albo klatki PNG w ZIP. Wynik możesz skopiować, udostępnić (Web Share) albo zapisać z nazwą typu `kot-podskok.gif`. Kodowanie działa w Web Workerze, z paskiem postępu i przyciskiem Anuluj. |

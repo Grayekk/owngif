@@ -61,6 +61,7 @@
   <symbol id="i-crop" viewBox="0 0 24 24"><path d="M6 2v14a2 2 0 0 0 2 2h14M2 6h14a2 2 0 0 1 2 2v14"/></symbol>
   <symbol id="i-fit" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5M9 12h6"/></symbol>
   <symbol id="i-zip" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M11 6h1M11 9h1M11 12h1M10 15h3v3h-3z"/></symbol>
+  <symbol id="i-size" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></symbol>
   <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></symbol>
   <symbol id="i-share" viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/></symbol>
   <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/></symbol>
@@ -143,6 +144,7 @@
       <button type="button" role="tab" id="tab-fx" aria-controls="p-fx" aria-selected="true" data-tab="fx"><svg aria-hidden="true"><use href="#i-fx"/></svg><span data-i18n="tabFx">Efekty</span></button>
       <button type="button" role="tab" id="tab-text" aria-controls="p-text" aria-selected="false" data-tab="text" tabindex="-1"><svg aria-hidden="true"><use href="#i-text"/></svg><span data-i18n="tabText">Tekst</span></button>
       <button type="button" role="tab" id="tab-frame" aria-controls="p-frame" aria-selected="false" data-tab="frame" tabindex="-1"><svg aria-hidden="true"><use href="#i-crop"/></svg><span data-i18n="tabFrame">Kadr i tło</span></button>
+      <button type="button" role="tab" id="tab-size" aria-controls="p-size" aria-selected="false" data-tab="size" tabindex="-1"><svg aria-hidden="true"><use href="#i-size"/></svg><span data-i18n="tabSize">Rozmiar</span></button>
       <button type="button" role="tab" id="tab-save" aria-controls="p-save" aria-selected="false" data-tab="save" tabindex="-1"><svg aria-hidden="true"><use href="#i-save"/></svg><span data-i18n="tabSave">Zapis</span></button>
     </div>
 
@@ -262,30 +264,12 @@
       </div>
     </section>
 
-    <section class="pbody" role="tabpanel" id="p-save" aria-labelledby="tab-save" hidden>
-      <h3 id="h-prof" data-i18n="profH">Gotowe profile</h3>
-      <div class="profiles" id="profiles" role="group" aria-labelledby="h-prof"></div>
-      <div class="weight" id="weight" aria-live="polite">
-        <p id="weight-t"></p>
-        <div class="bar" id="weight-bar" hidden><i></i></div>
-        <p class="hint" id="weight-h" style="margin:0"></p>
-      </div>
-      <div class="notices" id="warns" aria-live="polite"></div>
-      <button type="button" class="btn wide" id="fit" hidden><svg><use href="#i-fit"/></svg><span data-i18n="fitGo">Dopasuj do limitu</span></button>
-      <ul class="changes" id="fit-res" hidden></ul>
-      <h3 class="sep" data-i18n="outH">Ustawienia pliku</h3>
-      <fieldset class="seg" id="fmt">
-        <legend data-i18n="fmtL">Format</legend>
-        <label><input type="radio" name="fmt" value="gif"><span>GIF</span></label>
-        <label id="fmt-mp4"><input type="radio" name="fmt" value="mp4"><span>MP4</span></label>
-        <label id="fmt-webm"><input type="radio" name="fmt" value="webm"><span>WebM</span></label>
-        <label><input type="radio" name="fmt" value="png"><span data-i18n="fmtPng">klatki PNG (ZIP)</span></label>
-      </fieldset>
-      <p class="hint top" id="fmt-note" aria-live="polite"></p>
+    <section class="pbody" role="tabpanel" id="p-size" aria-labelledby="tab-size" hidden>
+      <h3 data-i18n="sizeH">Rozmiar, długość i jakość</h3>
       <div class="fields2">
         <div class="field">
-          <label for="o-size"><span data-i18n="oSize">Rozmiar (dłuższy bok)</span></label>
-          <input type="number" id="o-size" min="16" max="1920" step="1" inputmode="numeric" aria-describedby="o-dims">
+          <label for="o-size"><span data-i18n="oSize">Rozmiar (px)</span></label>
+          <div class="size-row"><input type="number" id="o-size" min="16" max="1920" step="1" inputmode="numeric" aria-describedby="o-dims"><button type="button" class="btn small" id="o-orig" data-i18n="oOrig" title="Rozmiar i proporcje jak w obrazku (dłuższy bok jak w obrazku)" data-i18n-title="oOrigT">Jak obrazek</button></div>
           <p class="hint" id="o-dims"></p>
         </div>
         <div class="field" id="o-loops-f">
@@ -312,10 +296,33 @@
       </div>
       <label class="check"><input type="checkbox" id="o-dither"><span data-i18n="oDither">Dithering (gładsze przejścia kolorów, większy plik)</span></label>
       </div>
+      <h3 class="sep" id="h-prof" data-i18n="profH">Gotowe profile</h3>
+      <div class="profiles" id="profiles" role="group" aria-labelledby="h-prof"></div>
+      <div class="weight" id="weight" aria-live="polite">
+        <p id="weight-t"></p>
+        <div class="bar" id="weight-bar" hidden><i></i></div>
+        <p class="hint" id="weight-h" style="margin:0"></p>
+      </div>
+      <div class="notices" id="warns" aria-live="polite"></div>
+      <button type="button" class="btn wide" id="fit" hidden><svg><use href="#i-fit"/></svg><span data-i18n="fitGo">Dopasuj do limitu</span></button>
+      <ul class="changes" id="fit-res" hidden></ul>
+    </section>
+
+    <section class="pbody" role="tabpanel" id="p-save" aria-labelledby="tab-save" hidden>
+      <h3 data-i18n="saveH">Format i pobieranie</h3>
+      <fieldset class="seg" id="fmt">
+        <legend data-i18n="fmtL">Format</legend>
+        <label><input type="radio" name="fmt" value="gif"><span>GIF</span></label>
+        <label id="fmt-mp4"><input type="radio" name="fmt" value="mp4"><span>MP4</span></label>
+        <label id="fmt-webm"><input type="radio" name="fmt" value="webm"><span>WebM</span></label>
+        <label><input type="radio" name="fmt" value="png"><span data-i18n="fmtPng">klatki PNG (ZIP)</span></label>
+      </fieldset>
+      <p class="hint top" id="fmt-note" aria-live="polite"></p>
       <div class="field">
         <label for="o-name" data-i18n="oName">Nazwa pliku</label>
         <input type="text" id="o-name" spellcheck="false" autocomplete="off">
       </div>
+      <p class="hint save-sum" id="save-sum" aria-live="polite"></p>
       <button type="button" class="btn primary wide big" id="dl"><svg><use href="#i-download"/></svg><span id="dl-t">Pobierz GIF</span></button>
       <div class="row2">
         <button type="button" class="btn" id="copy"><svg><use href="#i-copy"/></svg><span data-i18n="copy">Kopiuj</span></button>

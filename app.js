@@ -265,7 +265,8 @@ function syncPreviewSize() {
   if (pv.width !== cw || pv.height !== ch) { pv.width = cw; pv.height = ch; }
   // małe emotki pokazujemy powiększone 2× (wygładzone), duże – dopasowane do miejsca
   const disp = Math.max(W, H) <= 200 ? 2 : 1;
-  pv.style.width = Math.round(W * pvScale * disp) + 'px';
+  // szerokość ograniczona też wysokością miejsca (--pvmax) – canvas zawsze zachowuje proporcje
+  pv.style.width = `min(${Math.round(W * pvScale * disp)}px, 100%, calc(var(--pvmax) * ${(W / H).toFixed(4)}))`;
   $('pv-size').textContent = W + ' × ' + H;
   const n = E.frameCount(S.P);
   $('scrub').max = String(n - 1);
@@ -681,6 +682,7 @@ function updateSaveInfo() {
   const o = S.P.out, plan = exportPlan(S.P);
   if (document.activeElement !== $('o-size')) $('o-size').value = o.size;
   $('o-dims').textContent = t('dims', { w: plan.W, h: plan.H, n: plan.frames });
+  $('save-sum').textContent = t('saveSum', { w: plan.W, h: plan.H, n: plan.frames }) + (S.est && S.est.key === estKey() && effFormat() === 'gif' ? ' · ' + formatBytes(S.est.bytes, LANG) : '');
   $('o-fps').value = o.fps; $('o-fps-o').textContent = t('fpsV', { v: o.fps });
   $('o-dur').value = o.dur; $('o-dur-o').textContent = t('sec', { v: fmtNum(E.loopDuration(S.P)) });
   const slides = S.P.images.length > 1;
@@ -702,6 +704,18 @@ $('o-size').addEventListener('change', e => {
   const v = Math.round(+e.target.value);
   S.P.out.size = Math.max(16, Math.min(1920, Number.isFinite(v) && v > 0 ? v : 128));
   changed();
+});
+// „Jak obrazek”: proporcje obrazka (kadr „auto”) i jego rozmiar (po przycięciu; obrazki robocze mają maks. 1024 px)
+$('o-orig').addEventListener('click', () => {
+  const img = S.P.images[0];
+  if (!img) return;
+  S.P.frame.aspect = 'auto';
+  const c = E.cropPx(img, S.P);
+  S.P.out.size = Math.max(16, Math.min(1920, Math.round(Math.max(c.w, c.h))));
+  S.P.profile = 'custom';
+  renderProfiles();
+  changed();
+  toast(t('origSet', { w: S.L.W, h: S.L.H }));
 });
 $('o-fps').addEventListener('input', e => { S.P.out.fps = +e.target.value; changed(); });
 $('o-dur').addEventListener('input', e => { S.P.out.dur = +e.target.value; changed(); });
@@ -937,6 +951,8 @@ $$('[data-close]').forEach(b => b.addEventListener('click', () => b.closest('dia
     drawCropBox();
   });
   window.addEventListener('resize', () => { if ($('crop-dlg').open) drawCropBox(); });
+  // „jak w czacie” jest schowane na wąskim ekranie – po zmianie szerokości rysujemy je od nowa (także w pauzie)
+  window.addEventListener('resize', () => { S.dirty = true; });
 })();
 
 // ============================================================ Profile, waga pliku, „Dopasuj do limitu”, paczka Twitch
@@ -1005,6 +1021,7 @@ function renderWeight() {
   $('warns').innerHTML = warns.map(w => `<p class="note ${w.key === 'overLimit' ? 'bad' : ''}"><span>${esc(t(w.key, w))}</span></p>`).join('');
   $('fit').hidden = !pr.limit || !warns.some(w => w.key === 'overLimit' || w.key === 'tooManyFrames');
   $('pack').hidden = !pr.pack;
+  if (S.L) updateSaveInfo();
 }
 onChange(scheduleEstimate);
 onLang(() => { renderProfiles(); if (S.P.images.length) renderWeight(); });
