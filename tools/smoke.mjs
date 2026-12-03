@@ -77,10 +77,12 @@ try {
   ok(await page.locator('#layers .layer').count() === 2, 'dodano obrót');
 
   // zestawy i „Losuj”
-  ok(await page.locator('#presets [data-preset]').count() >= 5, 'gotowe zestawy efektów');
+  ok(await page.locator('#presets [data-preset]').count() >= 39 && await page.locator('#presets .pg').count() === 5, 'gotowe zestawy: 39 w 5 grupach');
   await page.click('[data-preset="rage"]');
   ok(await page.locator('#layers .layer').count() === 1 && (await page.textContent('#layers .lh-name')).includes('Rage'), 'zestaw „Rage” zastępuje efekty');
+  ok(await page.getAttribute('[data-preset="rage"]', 'aria-pressed') === 'true', 'wybrany zestaw jest podświetlony');
   await page.click('#random');
+  ok(await page.locator('#presets [aria-pressed="true"]').count() === 0, 'po „Losuj” żaden zestaw nie jest podświetlony');
   const nRand = await page.locator('#layers .layer').count();
   ok(nRand >= 1 && nRand <= 3, 'Losuj: 1–3 efekty (' + nRand + ')');
   // klawiatura: rozwinięcie warstwy i zmiana parametru strzałką

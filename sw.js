@@ -5,7 +5,7 @@
   Obrazki użytkownika nigdy tu nie trafiają – Service Worker obsługuje wyłącznie pliki samej aplikacji.
 */
 'use strict';
-const VERSION = '1.0.2';
+const VERSION = '1.1.0';
 const APP = 'owngif-app-' + VERSION;
 
 const CORE = [

@@ -38,7 +38,7 @@ Wrzucasz obrazek, wybierasz ruch, np. obrót, podskok, drżenie albo tęczę, i 
 | **Wejście** | Przeciągnij i upuść, wybierz z dysku albo wklej Ctrl+V. Obsługuje PNG, JPG, WebP i SVG. Zdjęcia z telefonu obraca według EXIF. Duże obrazki zmniejsza do 1024 px. |
 | **Efekty jako warstwy** | Efekty dodajesz, usuwasz, włączasz i wyłączasz, a kolejność zmieniasz przeciąganiem albo strzałkami. Każdy efekt ma suwaki, krzywą ruchu (liniowo, płynnie, sprężyście, odbicie) i „Losuj ziarno” przy drżeniu. |
 | **Zawsze płynna pętla** | Każdy efekt wykonuje całkowitą liczbę cykli, więc ostatnia klatka przechodzi w pierwszą bez szarpnięcia. Podgląd pokazuje to „szwem” pętli. |
-| **Zestawy** | Emotka – podskok, Wirujący, Rage, Delikatne pulsowanie, Tęczowy i 9 innych. Jest też „Losuj”. |
+| **Zestawy** | 39 gotowych zestawów w pięciu grupach: Emotki, Ruch, Kolor i światło, Memy, Do zdjęć. Wybrany zestaw jest podświetlony. Jest też „Losuj”. |
 | **Tekst** | Napis jak w memach (biały z czarnym obrysem, u góry i u dołu) albo w dowolnym miejscu. Do wyboru 3 czcionki z polskimi znakami, kolor, obrys i animacja napisu. |
 | **Kadr i tło** | Przycinanie z podglądem, proporcje (dowolne, 1:1, 4:3, 16:9, 9:16), maska koła, margines i „zmieść ruch w kadrze”. Tło może być przezroczyste, w kolorze albo rozmyte z obrazka. |
 | **Przezroczystość GIF** | Kolor pod wygładzonymi krawędziami (ciemny/jasny Discord, Twitch, własny), więc wokół emotki nie ma obwódki. |

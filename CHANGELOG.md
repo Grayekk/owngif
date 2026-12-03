@@ -2,6 +2,17 @@
 
 Wszystkie istotne zmiany w tym projekcie. Format: [Keep a Changelog](https://keepachangelog.com/pl/1.1.0/), wersje: [Semantic Versioning](https://semver.org/lang/pl/).
 
+## [1.1.0] - 2026-12-04
+
+### Dodane
+- 25 nowych gotowych zestawów, razem 39, w pięciu grupach:
+  - Emotki: Radosny skok, Machanie, Kiwanie głową, Zawrót głowy, Nieśmiały, Na luzie.
+  - Ruch: Obrót w lewo, Salto, Przybliżanie, Ślizg na boki, Dryf, Wjazd z boku.
+  - Kolor i światło: Błysk, Duch, Mruganie, Lustro, Disco.
+  - Memy: Szok, Tęczowy wir, Boing, Tornado.
+  - Do zdjęć: Najazd kamery, Odjazd kamery, Oddech, Pocztówka.
+- Wybrany zestaw jest podświetlony, dopóki nie zmienisz efektów ręcznie.
+
 ## [1.0.2] - 2026-12-04
 
 ### Poprawione
@@ -74,6 +85,7 @@ Wszystkie istotne zmiany w tym projekcie. Format: [Keep a Changelog](https://kee
   - `node --test`: silnik, płynność pętli, prawdziwe GIF-y, profile, projekty.
   - Testy w przeglądarce (Playwright).
 
+[1.1.0]: https://github.com/Grayekk/owngif/compare/v1.0.2...v1.1.0
 [1.0.2]: https://github.com/Grayekk/owngif/compare/v1.0.1...v1.0.2
 [1.0.1]: https://github.com/Grayekk/owngif/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/Grayekk/owngif/releases/tag/v1.0.0

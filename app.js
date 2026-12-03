@@ -10,7 +10,7 @@ import { hexToRgb } from './lib/color.js';
 import { makeGif, hasTransparency, exportPlan } from './lib/pipeline.js';
 import { outName, fixName, formatBytes } from './lib/names.js';
 import * as Text from './lib/text.js';
-import { PRESETS, presetEffects, randomEffects } from './lib/presets.js';
+import { PRESETS, PRESET_GROUPS, presetEffects, randomEffects } from './lib/presets.js';
 import { SAMPLES, drawSample } from './lib/samples.js';
 import { PROFILES, PROFILE_IDS, applyProfile, fitToLimit, profileWarnings } from './lib/profiles.js';
 import * as Video from './lib/video.js';
@@ -601,13 +601,24 @@ sortable($('layers'), '.layer', '.grip', (from, to) => moveEffect(from, to));
 // ============================================================ Zestawy i „Losuj”
 function renderPresets() {
   const box = $('presets');
-  box.innerHTML = PRESETS.map(p => `<button type="button" class="chip-btn" data-preset="${p.id}">${esc(p.name[L()])}</button>`).join('') +
-    `<button type="button" class="chip-btn accent" id="random" title="${esc(t('randomTip'))}">${icon('i-dice')}<span>${esc(t('random'))}</span></button>`;
+  box.innerHTML = `<div class="pg-row"><button type="button" class="chip-btn accent" id="random" title="${esc(t('randomTip'))}">${icon('i-dice')}<span>${esc(t('random'))}</span></button></div>` +
+    PRESET_GROUPS.map(([g, name]) => `<div class="pg" role="group" aria-label="${esc(name[L()])}"><span class="pg-h" aria-hidden="true">${esc(name[L()])}</span><div class="pg-row">` +
+      PRESETS.filter(p => p.g === g).map(p => `<button type="button" class="chip-btn" data-preset="${p.id}" aria-pressed="false">${esc(p.name[L()])}</button>`).join('') + '</div></div>').join('');
+  markPreset();
 }
+// zaznaczenie zestawu, który jest teraz ustawiony (znika, gdy zmienisz efekty ręcznie)
+let presetSig = null;
+const fxSig = () => JSON.stringify(S.P.effects.map(e => [e.type, e.on, e.p]));
+function markPreset() {
+  const cur = presetSig && presetSig.sig === fxSig() ? presetSig.id : null;
+  $$('#presets [data-preset]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.preset === cur)));
+}
+onChange(markPreset);
 export function applyPreset(id) {
   const fx = presetEffects(id);
   if (!fx) return;
   S.P.effects = fx;
+  presetSig = { id, sig: fxSig() };
   open.clear();
   renderLayers();
   changed();
