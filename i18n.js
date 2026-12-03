@@ -31,14 +31,27 @@ export const EN = {
   why2H: 'Files stay on your device', why2P: 'Your image is never uploaded – your browser computes and encodes the animation.',
   why3H: 'Works in airplane mode', why3P: 'Open OwnGIF, switch on airplane mode and keep creating. It works because nothing has to go over the internet.',
   footFree: 'free and open source (MIT)', footSrc: 'source code', footBy: 'Made by',
-  dropOver: 'Drop to add the image'
+  dropOver: 'Drop to add the image',
+  presetsH: 'Presets', layersH: 'Your effects', exH: 'Or try an example'
 };
 
 export const M = {
   emptyLayers: ['Brak efektów – dodaj efekt albo wybierz zestaw.', 'No effects – add one or pick a preset.'],
   p_s: ['Siła', 'Strength'], p_n: ['Liczba cykli', 'Cycles'], p_dir: ['Kierunek', 'Direction'], p_mode: ['Tryb', 'Mode'],
   p_ease: ['Krzywa ruchu', 'Easing'], p_squash: ['Spłaszczenie przy lądowaniu', 'Squash on landing'],
-  p_seed: ['Nowe losowanie', 'Reshuffle'],
+  p_seed: ['Nowe losowanie', 'Reshuffle'], p_duty: ['Czas widoczności', 'Visible time'], p_focus: ['Punkt zbliżenia', 'Zoom target'],
+  p_spin3d_dir: ['Oś obrotu', 'Axis'], p_spin3d_s: ['Głębia', 'Depth'], p_mirror_dir: ['Oś odbicia', 'Axis'],
+  p_enterExit_s: ['Czas w kadrze', 'Time in frame'], p_blink_s: ['Przygaszenie', 'Dimming'], p_spin2win_n: ['Liczba obrotów', 'Turns'],
+  p_spin2win_s: ['Przyspieszenie', 'Acceleration'], p_rainbow_s: ['Nasycenie', 'Saturation'], p_rainbow_n: ['Liczba okrążeń tęczy', 'Rainbow cycles'],
+  p_zoom_dir: ['Najpierw', 'First'], p_kenburns_dir: ['Kierunek kamery', 'Camera'], p_slide_dir: ['Kierunek', 'Direction'],
+  o_in: ['powiększ', 'zoom in'], o_out: ['pomniejsz', 'zoom out'], o_soft: ['łagodne', 'gentle'], o_beat: ['bicie serca', 'heartbeat'],
+  o_h: ['poziomo', 'horizontal'], o_v: ['pionowo', 'vertical'], o_diag: ['po skosie', 'diagonal'],
+  o_lr: ['z lewej w prawo', 'left to right'], o_rl: ['z prawej w lewo', 'right to left'], o_tb: ['z góry w dół', 'top to bottom'], o_bt: ['z dołu do góry', 'bottom to top'],
+  o_y: ['pionowa (moneta)', 'vertical (coin)'], o_x: ['pozioma (salto)', 'horizontal (flip)'], o_flip: ['co pół cyklu', 'every half cycle'], o_static: ['na stałe', 'always'],
+  o_t: ['góra (twarz)', 'top (face)'], o_c: ['środek', 'centre'],
+  random: ['Losuj', 'Random'], randomTip: ['Losowe połączenie efektów', 'A random mix of effects'],
+  presetApplied: ['Zestaw: {name}', 'Preset: {name}'], randomApplied: ['Wylosowano: {list}', 'Random mix: {list}'],
+  exLabel: ['{name} – {preset}', '{name} – {preset}'],
   o_cw: ['w prawo', 'clockwise'], o_ccw: ['w lewo', 'anticlockwise'], o_full: ['pełny obrót', 'full turn'], o_pendulum: ['wahadło', 'pendulum'],
   o_linear: ['liniowa', 'linear'], o_smooth: ['płynna', 'smooth'], o_elastic: ['sprężysta', 'elastic'], o_bounce: ['odbicie', 'bounce'],
   on: ['Włącz efekt: {name}', 'Enable effect: {name}'],

@@ -55,6 +55,8 @@ try {
   await page.goto(url + '?lang=pl');
   ok((await page.title()).startsWith('Kreator GIF online'), 'tytuł strony po polsku');
   ok(await page.locator('#drop').isVisible(), 'pusty stan: strefa „Upuść obrazek”');
+  ok(await page.locator('#ex-list button').count() === 5, 'pusty stan: 5 przykładowych animacji');
+  if (SHOTS) await page.screenshot({ path: join(SHOTS, 'empty-pl.png'), fullPage: true });
 
   await page.setInputFiles('#file', fSmiley);
   await page.waitForSelector('#stage:not([hidden])');
@@ -72,6 +74,35 @@ try {
   await page.selectOption('#fx-add', 'rotate');
   await page.click('#fx-add-go');
   ok(await page.locator('#layers .layer').count() === 2, 'dodano obrót');
+
+  // zestawy i „Losuj”
+  ok(await page.locator('#presets [data-preset]').count() >= 5, 'gotowe zestawy efektów');
+  await page.click('[data-preset="rage"]');
+  ok(await page.locator('#layers .layer').count() === 1 && (await page.textContent('#layers .lh-name')).includes('Rage'), 'zestaw „Rage” zastępuje efekty');
+  await page.click('#random');
+  const nRand = await page.locator('#layers .layer').count();
+  ok(nRand >= 1 && nRand <= 3, 'Losuj: 1–3 efekty (' + nRand + ')');
+  // klawiatura: rozwinięcie warstwy i zmiana parametru strzałką
+  await page.click('[data-preset="party"]');
+  await page.locator('#layers .lh-name').first().click();
+  const r0 = page.locator('#layers input[type=range]').first();
+  const v0 = await r0.inputValue();
+  await r0.focus(); await page.keyboard.press('ArrowRight');
+  ok(await r0.inputValue() !== v0, 'suwak parametru reaguje na klawiaturę');
+  // kolejność warstw strzałką na uchwycie
+  const first = await page.textContent('#layers .layer:nth-child(1) .lh-name span');
+  await page.locator('#layers .layer:nth-child(1) .grip').focus();
+  await page.keyboard.press('ArrowDown');
+  ok(await page.textContent('#layers .layer:nth-child(2) .lh-name span') === first, 'zmiana kolejności warstw klawiaturą');
+  // przeciąganie myszą: druga warstwa na górę
+  const second = await page.textContent('#layers .layer:nth-child(2) .lh-name span');
+  const g2 = await page.locator('#layers .layer:nth-child(2) .grip').boundingBox(), l1 = await page.locator('#layers .layer:nth-child(1)').boundingBox();
+  await page.mouse.move(g2.x + g2.width / 2, g2.y + g2.height / 2); await page.mouse.down();
+  await page.mouse.move(g2.x + 10, l1.y + 8, { steps: 8 }); await page.mouse.up();
+  ok(await page.textContent('#layers .layer:nth-child(1) .lh-name span') === second, 'zmiana kolejności warstw przeciąganiem');
+  await page.click('[data-preset="emote-bounce"]');
+  await page.selectOption('#fx-add', 'rotate');
+  await page.click('#fx-add-go');
 
   // eksport GIF
   await page.click('#tab-save');

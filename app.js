@@ -10,6 +10,8 @@ import { hexToRgb } from './lib/color.js';
 import { makeGif, hasTransparency, exportPlan } from './lib/pipeline.js';
 import { outName, fixName, formatBytes } from './lib/names.js';
 import * as Text from './lib/text.js';
+import { PRESETS, presetEffects, randomEffects } from './lib/presets.js';
+import { SAMPLES, drawSample } from './lib/samples.js';
 import { EN, M } from './i18n.js';
 
 // ============================================================ Język
@@ -29,6 +31,8 @@ export function t(key, vars) {
   return s;
 }
 const nameOf = type => E.EFFECTS[type].name[L()];
+/** Etykieta parametru: najpierw właściwa dla efektu (p_typ_klucz), potem ogólna (p_klucz). */
+const paramLabel = (type, key) => (M['p_' + type + '_' + key] ? t('p_' + type + '_' + key) : t('p_' + key));
 
 // ============================================================ Narzędzia
 const $ = id => document.getElementById(id);
@@ -478,18 +482,18 @@ export function addEffect(type, params) {
 }
 
 function paramControl(e, key, d) {
-  const id = 'p-' + e.id + '-' + key, v = e.p[key];
+  const id = 'p-' + e.id + '-' + key, v = e.p[key], label = paramLabel(e.type, key);
   if (d.type === 'range') {
-    const unit = key === 's' || key === 'squash' ? '%' : key === 'n' ? '×' : '';
-    return `<div class="field"><label for="${id}"><span>${esc(t('p_' + key))}</span><output for="${id}">${v}${unit}</output></label>` +
+    const unit = key === 'n' ? '×' : '%';
+    return `<div class="field"><label for="${id}"><span>${esc(label)}</span><output for="${id}">${v}${unit}</output></label>` +
       `<input type="range" id="${id}" data-k="${key}" data-unit="${unit}" min="${d.min}" max="${d.max}" step="${d.step}" value="${v}"></div>`;
   }
   if (d.type === 'select' && key === 'ease') {
-    return `<div class="field"><label for="${id}">${esc(t('p_ease'))}</label><select id="${id}" data-k="${key}">` +
+    return `<div class="field"><label for="${id}">${esc(label)}</label><select id="${id}" data-k="${key}">` +
       d.opts.map(o => `<option value="${o}"${o === v ? ' selected' : ''}>${esc(t('o_' + o))}</option>`).join('') + '</select></div>';
   }
   if (d.type === 'select') {
-    return `<fieldset class="seg"><legend>${esc(t('p_' + key))}</legend>` +
+    return `<fieldset class="seg"><legend>${esc(label)}</legend>` +
       d.opts.map(o => `<label><input type="radio" name="${id}" data-k="${key}" value="${o}"${o === v ? ' checked' : ''}><span>${esc(t('o_' + o))}</span></label>`).join('') + '</fieldset>';
   }
   if (d.type === 'seed') return `<button type="button" class="btn small" data-reseed style="margin-top:10px">${esc(t('p_seed'))}</button>`;
@@ -582,6 +586,87 @@ $('layers').addEventListener('input', ev => {
   changed();
 });
 sortable($('layers'), '.layer', '.grip', (from, to) => moveEffect(from, to));
+
+// ============================================================ Zestawy i „Losuj”
+function renderPresets() {
+  const box = $('presets');
+  box.innerHTML = PRESETS.map(p => `<button type="button" class="chip-btn" data-preset="${p.id}">${esc(p.name[L()])}</button>`).join('') +
+    `<button type="button" class="chip-btn accent" id="random" title="${esc(t('randomTip'))}">${icon('i-dice')}<span>${esc(t('random'))}</span></button>`;
+}
+export function applyPreset(id) {
+  const fx = presetEffects(id);
+  if (!fx) return;
+  S.P.effects = fx;
+  open.clear();
+  renderLayers();
+  changed();
+  toast(t('presetApplied', { name: PRESETS.find(p => p.id === id).name[L()] }));
+}
+$('presets').addEventListener('click', e => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  if (b.id === 'random') {
+    S.P.effects = randomEffects(Math.floor(Math.random() * 4294967295));
+    open.clear();
+    renderLayers();
+    changed();
+    toast(t('randomApplied', { list: S.P.effects.map(x => nameOf(x.type)).join(' + ') }));
+  } else applyPreset(b.dataset.preset);
+});
+
+// ============================================================ Przykłady w pustym stanie
+const exAnim = [];
+function renderExamples() {
+  const ul = $('ex-list');
+  ul.innerHTML = '';
+  exAnim.length = 0;
+  for (const s of SAMPLES) {
+    const preset = PRESETS.find(p => p.id === s.preset);
+    const li = document.createElement('li');
+    li.innerHTML = `<button type="button" data-sample="${s.id}"><canvas width="144" height="144" aria-hidden="true"></canvas><span>${esc(s.name[L()])}</span></button>`;
+    li.querySelector('button').setAttribute('aria-label', t('exLabel', { name: s.name[L()], preset: preset.name[L()] }));
+    ul.appendChild(li);
+    // podgląd przykładu: ta sama animacja (silnik + renderer), w małym rozmiarze
+    const src = document.createElement('canvas');
+    src.width = src.height = 160;
+    drawSample(src.getContext('2d'), s.id, 160);
+    const P = E.defaultProject();
+    P.images = [{ id: s.id, name: s.file[L()], w: 160, h: 160, crop: null }];
+    P.effects = presetEffects(s.preset, 7);
+    P.out.size = 144;
+    exAnim.push({ P, L: E.layout(P), src, ctx: li.querySelector('canvas').getContext('2d') });
+  }
+  drawExamples(0);
+}
+function drawExamples(now) {
+  for (const a of exAnim) {
+    const n = E.frameCount(a.P), f = reduceMotion ? 0 : Math.floor(now / 1000 * a.P.out.fps) % n;
+    if (a.f === f) continue;
+    a.f = f;
+    renderer.render(a.ctx, E.frameState(a.P, f / n, a.L), [a.src], 1);
+  }
+}
+(function exLoop(now) {
+  if (!S.P.images.length && !reduceMotion) drawExamples(now);
+  requestAnimationFrame(exLoop);
+})(0);
+$('ex-list').addEventListener('click', async e => {
+  const b = e.target.closest('[data-sample]');
+  if (!b) return;
+  const s = SAMPLES.find(x => x.id === b.dataset.sample);
+  const c = document.createElement('canvas');
+  c.width = c.height = 512;
+  drawSample(c.getContext('2d'), s.id, 512);
+  S.P.images = [{ id: uid(), name: s.file[L()], w: 512, h: 512, crop: null }];
+  S.sources = [c];
+  S.P.effects = presetEffects(s.preset);
+  open.clear();
+  sourcesChanged();
+  renderLayers();
+  showEditor();
+  changed();
+  toast(t('presetApplied', { name: PRESETS.find(p => p.id === s.preset).name[L()] }));
+});
 
 // ============================================================ Zapis
 function updateSaveInfo() {
@@ -722,6 +807,8 @@ function applyLang() {
   if (md) md.setAttribute('content', en ? EN.desc : PL.desc);
   buildAddSelect();
   renderLayers();
+  renderPresets();
+  renderExamples();
   setPlaying(S.playing);
   if (S.P.images.length) { updateSaveInfo(); if (!S.nameEdited) updateName(); S.dirty = true; loopDirty = true; }
   for (const fn of langHooks) fn();
@@ -744,4 +831,4 @@ showEditor();
 setPlaying(S.playing);
 
 // Dostęp dla testów w przeglądarce (tools/smoke.mjs) i dla kolejnych modułów.
-window.OwnGIF = { S, E, t, addFiles, changed, encodeGif, renderLayers, addEffect, lang: () => LANG };
+window.OwnGIF = { S, E, t, addFiles, changed, encodeGif, renderLayers, addEffect, applyPreset, lang: () => LANG };

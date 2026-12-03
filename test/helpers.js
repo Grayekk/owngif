@@ -8,7 +8,7 @@ export const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 export const OUT = join(ROOT, 'test', 'output');
 
 export function save(name, bytes) {
-  mkdirSync(OUT, { recursive: true });
+  mkdirSync(dirname(join(OUT, name)), { recursive: true });
   writeFileSync(join(OUT, name), bytes);
   return join(OUT, name);
 }

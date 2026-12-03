@@ -100,3 +100,14 @@ test('paleta: nie przekracza limitu kolorów, a jednolity obrazek daje 1 kolor',
   assert.equal(g.frames, 1);
   assert.ok(g.globalColors <= 4);
 });
+
+test('każdy efekt daje poprawny GIF (do obejrzenia w test/output/efekty/)', async () => {
+  const { EFFECT_IDS } = await import('../lib/engine.js');
+  for (const id of EFFECT_IDS) {
+    const p = project(SMILEY, [[id, { s: 70 }]], { out: { size: 96, fps: 20, dur: 2 } });
+    const r = await makeGif(p, render(SMILEY));
+    save('efekty/' + id + '.gif', r.bytes);
+    const g = parseGif(r.bytes);
+    assert.ok(g.header === 'GIF89a' && g.frames === 40 && g.width === 96, id);
+  }
+});
