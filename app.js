@@ -1,0 +1,747 @@
+/*
+  OwnGIF – app.js: interfejs kreatora.
+  Obrazek: dysk / przeciągnięcie / schowek → canvas roboczy (maks. 1024 px, obrót według EXIF) → podgląd na żywo
+  (lib/render.js) → GIF kodowany w Web Workerze (worker.js). Żadnych zapytań sieciowych z plikami użytkownika.
+*/
+import * as E from './lib/engine.js';
+import { Renderer } from './lib/render.js';
+import { matteFrame } from './lib/gif.js';
+import { hexToRgb } from './lib/color.js';
+import { makeGif, hasTransparency, exportPlan } from './lib/pipeline.js';
+import { outName, fixName, formatBytes } from './lib/names.js';
+import * as Text from './lib/text.js';
+import { EN, M } from './i18n.js';
+
+// ============================================================ Język
+// ?lang=pl|en w adresie, potem zapamiętany wybór, potem język przeglądarki. Zmiana bez przeładowania.
+let LANG = (() => {
+  try {
+    const u = new URLSearchParams(location.search).get('lang');
+    if (u === 'pl' || u === 'en') { localStorage.setItem('owngif-lang', u); return u; }
+    return localStorage.getItem('owngif-lang') || (/^pl/i.test(navigator.language || '') ? 'pl' : 'en');
+  } catch (e) { return 'pl'; }
+})();
+const L = () => (LANG === 'en' ? 1 : 0);
+export function t(key, vars) {
+  const m = M[key];
+  let s = m ? m[L()] : key;
+  if (vars) s = s.replace(/\{(\w+)\}/g, (_, k) => (vars[k] != null ? vars[k] : ''));
+  return s;
+}
+const nameOf = type => E.EFFECTS[type].name[L()];
+
+// ============================================================ Narzędzia
+const $ = id => document.getElementById(id);
+const $$ = (sel, el) => Array.from((el || document).querySelectorAll(sel));
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const icon = id => '<svg aria-hidden="true"><use href="#' + id + '"/></svg>';
+const isTyping = el => el && (/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) || el.isContentEditable);
+const fmtNum = (v, d = 1) => { const s = (+v).toFixed(d).replace(/\.0+$/, ''); return LANG === 'en' ? s : s.replace('.', ','); };
+const reduceMotion = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+let toastTimer;
+function toast(msg) {
+  const el = $('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 2600);
+}
+function notice(html, kind, key) {
+  const box = $('notices');
+  if (key) { const old = box.querySelector('[data-key="' + key + '"]'); if (old) old.remove(); }
+  const p = document.createElement('p');
+  p.className = 'note ' + (kind || '');
+  if (key) p.dataset.key = key;
+  p.innerHTML = '<span>' + html + '</span><button type="button" class="icon-btn" aria-label="OK">' + icon('i-x') + '</button>';
+  p.querySelector('button').onclick = () => p.remove();
+  box.appendChild(p);
+  return p;
+}
+function clearNotice(key) { const el = $('notices').querySelector('[data-key="' + key + '"]'); if (el) el.remove(); }
+function saveBlob(blob, name) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
+}
+/** Wypełnienie paska suwaka (WebKit nie ma ::-moz-range-progress). */
+function syncRange(el) {
+  const p = (el.value - el.min) / ((el.max - el.min) || 1) * 100;
+  el.style.setProperty('--p', p + '%');
+}
+document.addEventListener('input', e => { if (e.target.type === 'range') syncRange(e.target); });
+
+// ============================================================ Stan
+export const S = {
+  P: E.defaultProject(),
+  sources: [],        // canvasy robocze (maks. 1024 px) w kolejności P.images
+  L: null,            // layout(P) – przeliczany po każdej zmianie
+  frame: 0,           // bieżąca klatka podglądu
+  playing: !reduceMotion,
+  dirty: true,
+  nameEdited: false,
+  busy: null          // trwający eksport { id, cancel }
+};
+const MAX_WORK = 1024;
+
+// ============================================================ Web Worker
+const worker = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' });
+let seq = 0;
+const pending = new Map();
+worker.onmessage = e => {
+  const m = e.data, p = pending.get(m.id);
+  if (!p) return;
+  if (m.type === 'progress') { if (p.onProgress) p.onProgress(m.p); return; }
+  pending.delete(m.id);
+  if (m.type === 'error') p.reject(new Error(m.message)); else p.resolve(m);
+};
+worker.onerror = e => console.error('worker', e.message || e);
+function call(msg, transfer, onProgress) {
+  const id = ++seq;
+  const promise = new Promise((resolve, reject) => {
+    pending.set(id, { resolve, reject, onProgress });
+    worker.postMessage(Object.assign({}, msg, { id }), transfer || []);
+  });
+  return { id, promise };
+}
+const caps = call({ type: 'caps' }).promise.catch(() => ({ offscreen: false, fonts: false }));
+let sourcesSent = Promise.resolve();
+function sendSources() {
+  sourcesSent = (async () => {
+    if (!(await caps).offscreen) return;
+    const images = await Promise.all(S.sources.map(c => createImageBitmap(c)));
+    worker.postMessage({ type: 'sources', images }, images);
+  })().catch(e => console.warn('sources', e));
+}
+
+// ============================================================ Wczytywanie obrazków
+const OK_TYPES = /^image\/(png|jpeg|webp|svg\+xml)$/;
+const OK_EXT = /\.(png|jpe?g|webp|svg)$/i;
+const uid = () => Math.random().toString(36).slice(2, 10);
+
+function loadImgEl(url) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.decoding = 'async';
+    img.onload = () => resolve(img);
+    img.onerror = () => reject(new Error('decode'));
+    img.src = url;
+  });
+}
+/** Plik → canvas roboczy (dłuższy bok ≤ 1024 px). Zdjęcia z telefonu: obrót według EXIF (imageOrientation). */
+export async function decodeFile(file) {
+  const isSvg = file.type === 'image/svg+xml' || /\.svg$/i.test(file.name || '');
+  let src, w, h;
+  if (isSvg) {
+    const url = URL.createObjectURL(file);
+    try {
+      const img = await loadImgEl(url);
+      w = img.naturalWidth || 512; h = img.naturalHeight || 512;
+      // SVG rysujemy od razu w dużej rozdzielczości roboczej (jest wektorowy)
+      const k = MAX_WORK / Math.max(w, h);
+      w = Math.round(w * k); h = Math.round(h * k);
+      src = img;
+    } finally { setTimeout(() => URL.revokeObjectURL(url), 1000); }
+  } else {
+    try { src = await createImageBitmap(file, { imageOrientation: 'from-image' }); }
+    catch (e) { // starsze przeglądarki: <img> też obraca według EXIF (image-orientation: from-image)
+      const url = URL.createObjectURL(file);
+      try { src = await loadImgEl(url); } finally { setTimeout(() => URL.revokeObjectURL(url), 1000); }
+    }
+    w = src.naturalWidth || src.width; h = src.naturalHeight || src.height;
+  }
+  if (!w || !h) throw new Error('decode');
+  const ow = w, oh = h;
+  const k = Math.min(1, MAX_WORK / Math.max(w, h));
+  const cw = Math.max(1, Math.round(w * k)), ch = Math.max(1, Math.round(h * k));
+  const c = document.createElement('canvas');
+  c.width = cw; c.height = ch;
+  const ctx = c.getContext('2d');
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(src, 0, 0, cw, ch);
+  if (src.close) src.close();
+  return { canvas: c, scaled: !isSvg && k < 1, ow, oh };
+}
+
+export async function addFiles(files, opts = {}) {
+  const list = Array.from(files).filter(f => OK_TYPES.test(f.type) || OK_EXT.test(f.name || ''));
+  for (const f of Array.from(files)) if (!list.includes(f)) notice(t('badFile', { name: esc(f.name || '?') }), 'bad');
+  if (!list.length) return;
+  const added = [];
+  for (const f of list) {
+    try {
+      const d = await decodeFile(f);
+      added.push({ meta: { id: uid(), name: f.name || 'obrazek.png', w: d.canvas.width, h: d.canvas.height, crop: null }, canvas: d.canvas });
+      if (d.scaled) notice(t('scaled', { w: d.ow, h: d.oh, w2: d.canvas.width, h2: d.canvas.height }), 'info', 'scaled');
+    } catch (e) {
+      notice(t('badFile', { name: esc(f.name || '?') }), 'bad');
+    }
+  }
+  if (!added.length) return;
+  if (!opts.append) { S.P.images = []; S.sources = []; }
+  for (const a of added) { S.P.images.push(a.meta); S.sources.push(a.canvas); }
+  sourcesChanged();
+  if (!opts.append && !S.P.effects.length && opts.defaultEffects !== false) {
+    S.P.effects = [E.makeEffect('bounce')];
+    renderLayers();
+  }
+  showEditor();
+  changed();
+}
+
+function sourcesChanged() {
+  sendSources();
+  if (!S.nameEdited) updateName();
+}
+
+function showEditor() {
+  const has = S.P.images.length > 0;
+  document.body.classList.toggle('has-image', has);
+  $('start').hidden = has;
+  $('stage').hidden = !has;
+  $('panel').hidden = !has;
+}
+
+// wybór, przeciąganie, schowek
+$('pick').onclick = () => $('file').click();
+$('file').onchange = e => { addFiles(e.target.files); e.target.value = ''; };
+let dragDepth = 0;
+const hasFilesDrag = e => e.dataTransfer && Array.from(e.dataTransfer.types || []).includes('Files');
+window.addEventListener('dragenter', e => { if (!hasFilesDrag(e)) return; e.preventDefault(); dragDepth++; $('drop-overlay').hidden = false; });
+window.addEventListener('dragover', e => { if (hasFilesDrag(e)) e.preventDefault(); });
+window.addEventListener('dragleave', e => { if (!hasFilesDrag(e)) return; dragDepth = Math.max(0, dragDepth - 1); if (!dragDepth) $('drop-overlay').hidden = true; });
+window.addEventListener('drop', e => {
+  if (!hasFilesDrag(e)) return;
+  e.preventDefault(); dragDepth = 0; $('drop-overlay').hidden = true;
+  addFiles(e.dataTransfer.files);
+});
+document.addEventListener('paste', e => {
+  if (isTyping(document.activeElement)) return;
+  const files = Array.from((e.clipboardData && e.clipboardData.items) || []).filter(i => i.kind === 'file').map(i => i.getAsFile()).filter(Boolean);
+  if (files.length) { e.preventDefault(); addFiles(files).then(() => toast(t('pasted'))); }
+});
+
+// ============================================================ Zmiany i podgląd
+let changeHooks = [];
+export const onChange = fn => changeHooks.push(fn);
+/** Po każdej zmianie ustawień: nowy układ, przerysowanie, odświeżenie zależnych pól. */
+export function changed() {
+  S.L = E.layout(S.P);
+  const n = E.frameCount(S.P);
+  if (S.frame >= n) S.frame = 0;
+  S.dirty = true;
+  loopDirty = true;
+  syncPreviewSize();
+  updateSaveInfo();
+  if (!S.nameEdited) updateName();
+  for (const fn of changeHooks) fn();
+}
+
+const pv = $('pv');
+const pvCtx = pv.getContext('2d', { willReadFrequently: true });
+const renderer = new Renderer((w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; });
+renderer.drawTexts = Text.drawTexts;
+export { renderer };
+let pvScale = 1;
+function syncPreviewSize() {
+  const { W, H } = S.L;
+  pvScale = Math.min(1, 512 / Math.max(W, H));
+  const cw = Math.round(W * pvScale), ch = Math.round(H * pvScale);
+  if (pv.width !== cw || pv.height !== ch) { pv.width = cw; pv.height = ch; }
+  // małe emotki pokazujemy powiększone 2× (wygładzone), duże – dopasowane do miejsca
+  const disp = Math.max(W, H) <= 200 ? 2 : 1;
+  pv.style.width = Math.round(W * pvScale * disp) + 'px';
+  $('pv-size').textContent = W + ' × ' + H;
+  const n = E.frameCount(S.P);
+  $('scrub').max = String(n - 1);
+}
+
+let lastTick = 0, clock = 0;
+function tick(now) {
+  requestAnimationFrame(tick);
+  if (!S.P.images.length) return;
+  const n = E.frameCount(S.P), fps = S.P.out.fps;
+  if (S.playing) {
+    clock += Math.min(250, now - (lastTick || now));
+    const step = 1000 / fps;
+    if (clock >= step) {
+      const adv = Math.floor(clock / step);
+      clock -= adv * step;
+      S.frame = (S.frame + adv) % n;
+      S.dirty = true;
+    }
+  }
+  lastTick = now;
+  if (S.dirty) { S.dirty = false; drawPreview(); }
+}
+requestAnimationFrame(tick);
+
+export function drawPreview() {
+  if (!S.L) return;
+  const n = E.frameCount(S.P);
+  const st = E.frameState(S.P, S.frame / n, S.L);
+  renderer.render(pvCtx, st, S.sources, pvScale);
+  $('scrub').value = String(S.frame);
+  syncRange($('scrub'));
+  $('fc').textContent = t('frameOf', { i: S.frame + 1, n });
+  drawChat();
+  if (loopDirty) { loopDirty = false; drawLoopStrip(); }
+}
+
+// podgląd „jak w czacie”: z progiem przezroczystości i kolorem matte – tak, jak będzie wyglądał GIF
+const chatSrc = document.createElement('canvas');
+const chatSrcCtx = chatSrc.getContext('2d');
+function drawChat() {
+  const more = $('more');
+  if (!more.offsetParent) return; // schowane (telefon)
+  const img = pvCtx.getImageData(0, 0, pv.width, pv.height);
+  matteFrame(img.data, hexToRgb(S.P.matte.color), hasTransparency(S.P));
+  chatSrc.width = pv.width; chatSrc.height = pv.height;
+  chatSrcCtx.putImageData(img, 0, 0);
+  const dpr = Math.min(3, window.devicePixelRatio || 1);
+  for (const c of $$('canvas[data-chat]')) {
+    const size = +c.dataset.chat, W = S.L.W, H = S.L.H, k = size / Math.max(W, H);
+    const cw = Math.round(W * k), ch = Math.round(H * k);
+    if (c.width !== Math.round(cw * dpr)) { c.width = Math.round(cw * dpr); c.height = Math.round(ch * dpr); c.style.width = cw + 'px'; c.style.height = ch + 'px'; }
+    const x = c.getContext('2d');
+    x.clearRect(0, 0, c.width, c.height);
+    x.imageSmoothingQuality = 'high';
+    x.drawImage(chatSrc, 0, 0, c.width, c.height);
+  }
+}
+
+// przejście pętli: dwie ostatnie i dwie pierwsze klatki obok siebie
+let loopDirty = true;
+function drawLoopStrip() {
+  const box = $('loopstrip');
+  const n = E.frameCount(S.P);
+  const idx = n >= 4 ? [n - 2, n - 1, 0, 1] : Array.from({ length: n }, (_, i) => i);
+  if (box.children.length !== idx.length + 1) {
+    box.innerHTML = '';
+    idx.forEach((_, k) => {
+      if (k === idx.length - 2 && n >= 4) { const s = document.createElement('span'); s.className = 'seam'; s.textContent = '↻'; s.setAttribute('aria-hidden', 'true'); box.appendChild(s); }
+      const f = document.createElement('figure');
+      f.innerHTML = '<canvas width="56" height="56"></canvas><figcaption></figcaption>';
+      box.appendChild(f);
+    });
+    if (n < 4) box.appendChild(document.createElement('span'));
+  }
+  const figs = $$('figure', box), tmp = document.createElement('canvas');
+  const k = 112 / Math.max(S.L.W, S.L.H);
+  tmp.width = Math.max(1, Math.round(S.L.W * k)); tmp.height = Math.max(1, Math.round(S.L.H * k));
+  idx.forEach((fi, j) => {
+    const st = E.frameState(S.P, fi / n, S.L);
+    renderer.render(tmp.getContext('2d'), st, S.sources, k);
+    const c = figs[j].querySelector('canvas');
+    c.width = tmp.width; c.height = tmp.height;
+    c.getContext('2d').drawImage(tmp, 0, 0);
+    c.setAttribute('role', 'img');
+    c.setAttribute('aria-label', t('frameFig', { i: fi + 1 }));
+    figs[j].querySelector('figcaption').textContent = String(fi + 1);
+  });
+}
+
+// sterowanie podglądem
+function setPlaying(on) {
+  S.playing = on;
+  const b = $('play');
+  b.innerHTML = icon(on ? 'i-pause' : 'i-play');
+  b.setAttribute('aria-label', t(on ? 'pause' : 'play'));
+  b.title = t(on ? 'pause' : 'play') + ' (spacja)';
+  clock = 0;
+}
+$('play').onclick = () => setPlaying(!S.playing);
+const stepFrame = d => { setPlaying(false); const n = E.frameCount(S.P); S.frame = (S.frame + d + n) % n; S.dirty = true; };
+$('fprev').onclick = () => stepFrame(-1);
+$('fnext').onclick = () => stepFrame(1);
+$('scrub').addEventListener('input', e => { setPlaying(false); S.frame = +e.target.value; S.dirty = true; });
+$$('[data-pvbg]').forEach(b => b.addEventListener('click', () => {
+  $$('[data-pvbg]').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+  $('pv-box').classList.toggle('bg-dark', b.dataset.pvbg === 'dark');
+  $('pv-box').classList.toggle('bg-light', b.dataset.pvbg === 'light');
+}));
+$('more-toggle').onclick = () => {
+  const on = !document.body.classList.contains('show-more');
+  document.body.classList.toggle('show-more', on);
+  $('more-toggle').setAttribute('aria-expanded', String(on));
+  S.dirty = true; loopDirty = true;
+};
+document.addEventListener('keydown', e => {
+  if (!S.P.images.length || isTyping(document.activeElement) || e.ctrlKey || e.metaKey || e.altKey) return;
+  const tag = document.activeElement && document.activeElement.tagName;
+  if (e.key === ' ' && tag !== 'BUTTON' && tag !== 'A' && tag !== 'SUMMARY') { e.preventDefault(); setPlaying(!S.playing); }
+  else if (e.key === ',') stepFrame(-1);
+  else if (e.key === '.') stepFrame(1);
+});
+
+// ============================================================ Zakładki
+function selectTab(name, focus) {
+  $$('#ptabs [role=tab]').forEach(tb => {
+    const on = tb.dataset.tab === name;
+    tb.setAttribute('aria-selected', String(on));
+    tb.tabIndex = on ? 0 : -1;
+    $(tb.getAttribute('aria-controls')).hidden = !on;
+    if (on && focus) tb.focus();
+  });
+}
+export { selectTab };
+$('ptabs').addEventListener('click', e => { const tb = e.target.closest('[role=tab]'); if (tb) selectTab(tb.dataset.tab); });
+$('ptabs').addEventListener('keydown', e => {
+  const tabs = $$('#ptabs [role=tab]').filter(x => !x.hidden), i = tabs.indexOf(document.activeElement);
+  if (i < 0) return;
+  let j = null;
+  if (e.key === 'ArrowRight') j = (i + 1) % tabs.length;
+  else if (e.key === 'ArrowLeft') j = (i - 1 + tabs.length) % tabs.length;
+  else if (e.key === 'Home') j = 0;
+  else if (e.key === 'End') j = tabs.length - 1;
+  if (j != null) { e.preventDefault(); selectTab(tabs[j].dataset.tab, true); }
+});
+
+// ============================================================ Przeciąganie na liście (efekty, obrazki)
+/**
+  Sortowanie wskaźnikiem (mysz i palec). list – kontener, handleSel – uchwyt, onMove(from, to).
+  axis: 'y' (lista pionowa) albo 'x' (miniatury w rzędzie).
+*/
+export function sortable(list, itemSel, handleSel, onMove, axis = 'y') {
+  let drag = null;
+  list.addEventListener('pointerdown', e => {
+    const h = e.target.closest(handleSel);
+    if (!h || !list.contains(h) || e.button > 0) return;
+    if (e.target.closest('button') && e.target.closest('button') !== h && !h.matches('li')) return;
+    const item = h.closest(itemSel);
+    drag = { item, from: $$(itemSel, list).indexOf(item), id: e.pointerId, x: e.clientX, y: e.clientY, started: false, target: null };
+    h.setPointerCapture(e.pointerId);
+  });
+  list.addEventListener('pointermove', e => {
+    if (!drag || e.pointerId !== drag.id) return;
+    if (!drag.started) {
+      if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 6) return;
+      drag.started = true;
+      drag.item.classList.add('dragging');
+    }
+    e.preventDefault();
+    const items = $$(itemSel, list);
+    items.forEach(i => i.classList.remove('drop-before', 'drop-after'));
+    let best = null;
+    for (const it of items) {
+      const r = it.getBoundingClientRect();
+      const inside = axis === 'y' ? e.clientY >= r.top && e.clientY <= r.bottom : e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top - 10 && e.clientY <= r.bottom + 10;
+      if (inside) { best = { it, after: axis === 'y' ? e.clientY > r.top + r.height / 2 : e.clientX > r.left + r.width / 2 }; break; }
+    }
+    drag.target = best;
+    if (best && best.it !== drag.item) best.it.classList.add(best.after ? 'drop-after' : 'drop-before');
+  });
+  const end = e => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const d = drag; drag = null;
+    $$(itemSel, list).forEach(i => i.classList.remove('drop-before', 'drop-after', 'dragging'));
+    if (!d.started || !d.target || d.target.it === d.item) return;
+    const items = $$(itemSel, list);
+    let to = items.indexOf(d.target.it) + (d.target.after ? 1 : 0);
+    if (to > d.from) to--;
+    if (to !== d.from) onMove(d.from, to);
+  };
+  list.addEventListener('pointerup', end);
+  list.addEventListener('pointercancel', end);
+}
+export function moveItem(arr, from, to) { const [x] = arr.splice(from, 1); arr.splice(to, 0, x); }
+
+// ============================================================ Efekty (warstwy)
+const open = new Set();
+function buildAddSelect() {
+  const sel = $('fx-add'), keep = sel.value;
+  sel.innerHTML = '';
+  for (const [g, gname] of Object.entries(E.GROUPS)) {
+    const og = document.createElement('optgroup');
+    og.label = gname[L()];
+    for (const id of E.EFFECT_IDS.filter(i => E.EFFECTS[i].group === g)) {
+      const o = document.createElement('option');
+      o.value = id; o.textContent = nameOf(id);
+      og.appendChild(o);
+    }
+    if (og.children.length) sel.appendChild(og);
+  }
+  if (keep) sel.value = keep;
+}
+$('fx-add-go').onclick = () => addEffect($('fx-add').value);
+export function addEffect(type, params) {
+  const e = E.makeEffect(type, params);
+  S.P.effects.push(e);
+  open.clear(); open.add(e.id);
+  renderLayers();
+  changed();
+  toast(t('added', { name: nameOf(type) }));
+  return e;
+}
+
+function paramControl(e, key, d) {
+  const id = 'p-' + e.id + '-' + key, v = e.p[key];
+  if (d.type === 'range') {
+    const unit = key === 's' || key === 'squash' ? '%' : key === 'n' ? '×' : '';
+    return `<div class="field"><label for="${id}"><span>${esc(t('p_' + key))}</span><output for="${id}">${v}${unit}</output></label>` +
+      `<input type="range" id="${id}" data-k="${key}" data-unit="${unit}" min="${d.min}" max="${d.max}" step="${d.step}" value="${v}"></div>`;
+  }
+  if (d.type === 'select' && key === 'ease') {
+    return `<div class="field"><label for="${id}">${esc(t('p_ease'))}</label><select id="${id}" data-k="${key}">` +
+      d.opts.map(o => `<option value="${o}"${o === v ? ' selected' : ''}>${esc(t('o_' + o))}</option>`).join('') + '</select></div>';
+  }
+  if (d.type === 'select') {
+    return `<fieldset class="seg"><legend>${esc(t('p_' + key))}</legend>` +
+      d.opts.map(o => `<label><input type="radio" name="${id}" data-k="${key}" value="${o}"${o === v ? ' checked' : ''}><span>${esc(t('o_' + o))}</span></label>`).join('') + '</fieldset>';
+  }
+  if (d.type === 'seed') return `<button type="button" class="btn small" data-reseed style="margin-top:10px">${esc(t('p_seed'))}</button>`;
+  return '';
+}
+
+export function renderLayers() {
+  const ul = $('layers');
+  ul.dataset.empty = t('emptyLayers');
+  ul.innerHTML = '';
+  S.P.effects.forEach((e, i) => {
+    const def = E.EFFECTS[e.type];
+    if (!def) return;
+    const li = document.createElement('li');
+    li.className = 'layer' + (e.on === false ? ' off' : '') + (open.has(e.id) ? ' open' : '');
+    li.dataset.id = e.id;
+    const name = nameOf(e.type), bodyId = 'lb-' + e.id;
+    li.innerHTML =
+      `<div class="lh"><button type="button" class="grip" aria-label="${esc(t('drag'))}: ${esc(name)}" title="${esc(t('drag'))}">${icon('i-grip')}</button>` +
+      `<label class="switch" title="${esc(t('on', { name }))}"><input type="checkbox"${e.on === false ? '' : ' checked'} aria-label="${esc(t('on', { name }))}"><i></i></label>` +
+      `<button type="button" class="lh-name" aria-expanded="${open.has(e.id)}" aria-controls="${bodyId}">${icon('i-chev')}<span>${esc(name)}</span><span class="gtag">${esc(E.GROUPS[def.group][L()])}</span></button>` +
+      `<button type="button" class="icon-btn small" data-mv="-1" aria-label="${esc(t('moveUp'))}: ${esc(name)}"${i === 0 ? ' disabled' : ''}>${icon('i-up')}</button>` +
+      `<button type="button" class="icon-btn small" data-mv="1" aria-label="${esc(t('moveDown'))}: ${esc(name)}"${i === S.P.effects.length - 1 ? ' disabled' : ''}>${icon('i-down')}</button>` +
+      `<button type="button" class="icon-btn small danger" data-rm aria-label="${esc(t('remove'))}: ${esc(name)}">${icon('i-trash')}</button></div>` +
+      `<div class="lb" id="${bodyId}"${open.has(e.id) ? '' : ' hidden'}>` + Object.entries(def.params).map(([k, d]) => paramControl(e, k, d)).join('') + '</div>';
+    ul.appendChild(li);
+  });
+  $$('input[type=range]', ul).forEach(syncRange);
+}
+const effectOf = el => { const li = el.closest('.layer'); return li && S.P.effects.find(x => x.id === li.dataset.id); };
+function moveEffect(from, to, focusSel) {
+  if (to < 0 || to >= S.P.effects.length || from === to) return;
+  const id = S.P.effects[from].id;
+  moveItem(S.P.effects, from, to);
+  renderLayers();
+  changed();
+  toast(t('movedTo', { n: to + 1 }));
+  const li = $('layers').querySelector(`[data-id="${id}"]`);
+  const f = li && (li.querySelector(focusSel || '.grip:not([disabled])') || li.querySelector('.grip'));
+  if (f && !f.disabled) f.focus(); else if (li) li.querySelector('.grip').focus();
+}
+$('layers').addEventListener('click', ev => {
+  const e = effectOf(ev.target);
+  if (!e) return;
+  const i = S.P.effects.indexOf(e);
+  const b = ev.target.closest('button');
+  if (!b) return;
+  if (b.classList.contains('lh-name')) {
+    if (open.has(e.id)) open.delete(e.id); else open.add(e.id);
+    const li = b.closest('.layer');
+    li.classList.toggle('open', open.has(e.id));
+    b.setAttribute('aria-expanded', String(open.has(e.id)));
+    li.querySelector('.lb').hidden = !open.has(e.id);
+  } else if (b.dataset.mv) moveEffect(i, i + +b.dataset.mv, '[data-mv="' + b.dataset.mv + '"]');
+  else if (b.hasAttribute('data-rm')) {
+    S.P.effects.splice(i, 1);
+    renderLayers(); changed();
+    toast(t('removed', { name: nameOf(e.type) }));
+    const items = $$('#layers .layer');
+    if (items.length) items[Math.min(i, items.length - 1)].querySelector('.lh-name').focus(); else $('fx-add').focus();
+  } else if (b.hasAttribute('data-reseed')) {
+    e.p.seed = Math.floor(Math.random() * 1e9);
+    changed();
+  }
+});
+$('layers').addEventListener('keydown', ev => {
+  if (!ev.target.classList.contains('grip')) return;
+  const e = effectOf(ev.target), i = S.P.effects.indexOf(e);
+  if (ev.key === 'ArrowUp') { ev.preventDefault(); moveEffect(i, i - 1); }
+  else if (ev.key === 'ArrowDown') { ev.preventDefault(); moveEffect(i, i + 1); }
+});
+$('layers').addEventListener('change', ev => {
+  const e = effectOf(ev.target);
+  if (!e) return;
+  if (ev.target.closest('.switch')) {
+    e.on = ev.target.checked;
+    ev.target.closest('.layer').classList.toggle('off', !e.on);
+    changed();
+    return;
+  }
+  const k = ev.target.dataset.k;
+  if (k && ev.target.type !== 'range') { e.p[k] = ev.target.value; changed(); }
+});
+$('layers').addEventListener('input', ev => {
+  const e = effectOf(ev.target), k = ev.target.dataset.k;
+  if (!e || !k || ev.target.type !== 'range') return;
+  e.p[k] = +ev.target.value;
+  const o = ev.target.parentElement.querySelector('output');
+  if (o) o.textContent = ev.target.value + (ev.target.dataset.unit || '');
+  changed();
+});
+sortable($('layers'), '.layer', '.grip', (from, to) => moveEffect(from, to));
+
+// ============================================================ Zapis
+function updateSaveInfo() {
+  const o = S.P.out, plan = exportPlan(S.P);
+  if (document.activeElement !== $('o-size')) $('o-size').value = o.size;
+  $('o-dims').textContent = t('dims', { w: plan.W, h: plan.H, n: plan.frames });
+  $('o-fps').value = o.fps; $('o-fps-o').textContent = t('fpsV', { v: o.fps });
+  $('o-dur').value = o.dur; $('o-dur-o').textContent = t('sec', { v: fmtNum(E.loopDuration(S.P)) });
+  $('o-colors').value = o.colors; $('o-colors-o').textContent = String(o.colors);
+  $('o-dither').checked = !!o.dither;
+  $('o-loops').value = String(o.loops);
+  $$('#p-save input[type=range]').forEach(syncRange);
+}
+function updateName() {
+  const img = S.P.images[0];
+  $('o-name').value = outName(img ? img.name : 'owngif', S.P.effects, S.P.out.format || 'gif', LANG);
+}
+$('o-name').addEventListener('input', () => { S.nameEdited = !!$('o-name').value.trim(); });
+$('o-size').addEventListener('change', e => {
+  const v = Math.round(+e.target.value);
+  S.P.out.size = Math.max(16, Math.min(1920, Number.isFinite(v) && v > 0 ? v : 128));
+  changed();
+});
+$('o-fps').addEventListener('input', e => { S.P.out.fps = +e.target.value; changed(); });
+$('o-dur').addEventListener('input', e => { S.P.out.dur = +e.target.value; changed(); });
+$('o-colors').addEventListener('input', e => { S.P.out.colors = +e.target.value; changed(); });
+$('o-dither').addEventListener('change', e => { S.P.out.dither = e.target.checked; changed(); });
+$('o-loops').addEventListener('change', e => { S.P.out.loops = +e.target.value; changed(); });
+
+/** Kopia projektu do Workera (bez pól interfejsu). */
+const snapshot = P => JSON.parse(JSON.stringify(P));
+
+/**
+  GIF z projektu: w Workerze (rysuje OffscreenCanvas), a bez niego – klatki rysuje strona, koduje Worker.
+  Zwraca { bytes, W, H, frames }. opts: { onProgress, maxFrames, token: { cancelled } }.
+*/
+export async function encodeGif(P, opts = {}) {
+  const c = await caps;
+  const needFonts = Text.usesText && Text.usesText(P);
+  if (c.offscreen && (!needFonts || c.fonts)) {
+    await sourcesSent;
+    const job = call({ type: 'gif', project: snapshot(P), maxFrames: opts.maxFrames }, [], opts.onProgress);
+    if (opts.token) opts.token.cancel = () => worker.postMessage({ type: 'cancel', id: job.id });
+    const r = await job.promise;
+    return { bytes: r.bytes, W: r.W, H: r.H, frames: r.frames };
+  }
+  // zapasowa ścieżka: rysowanie na stronie, kodowanie w Workerze
+  const can = document.createElement('canvas'), cx = can.getContext('2d', { willReadFrequently: true });
+  const r2 = new Renderer((w, h) => { const x = document.createElement('canvas'); x.width = w; x.height = h; return x; });
+  r2.drawTexts = Text.drawTexts;
+  let encId = 0;
+  return makeGif(P, st => {
+    if (can.width !== st.W || can.height !== st.H) { can.width = st.W; can.height = st.H; }
+    r2.render(cx, st, S.sources, 1);
+    return cx.getImageData(0, 0, st.W, st.H).data;
+  }, {
+    onProgress: opts.onProgress, maxFrames: opts.maxFrames, yieldEvery: 16,
+    cancelled: () => opts.token && opts.token.cancelled,
+    makeStream: async (sopts, samples) => {
+      const j = call({ type: 'enc-start', opts: sopts, samples });
+      encId = j.id;
+      await j.promise;
+      return {
+        addFrame: rgba => call({ type: 'enc-frame', encId, rgba }, [rgba.buffer]).promise,
+        finish: async () => (await call({ type: 'enc-end', encId }).promise).bytes
+      };
+    }
+  });
+}
+
+function setBusy(on, label) {
+  $('prog').hidden = !on;
+  $('dl').disabled = on;
+  if (on) { $('prog-bar').value = 0; $('prog-t').textContent = label || ''; }
+}
+export async function runExport(kind, fn) {
+  if (S.busy) return;
+  const token = { cancelled: false, cancel: null };
+  S.busy = token;
+  setBusy(true, t('encoding', { p: 0 }));
+  $('cancel').onclick = () => { token.cancelled = true; if (token.cancel) token.cancel(); };
+  try {
+    return await fn(token, p => { $('prog-bar').value = Math.round(p * 100); $('prog-t').textContent = t('encoding', { p: Math.round(p * 100) }); });
+  } catch (e) {
+    if (token.cancelled || /cancelled/.test(e.message)) toast(t('cancelled'));
+    else { console.error(e); notice(esc(t('failed', { msg: e.message })), 'bad', 'export'); }
+    return null;
+  } finally {
+    S.busy = null;
+    setBusy(false);
+  }
+}
+export function showResult(blob, name, info) {
+  const box = $('result');
+  if (box.dataset.url) URL.revokeObjectURL(box.dataset.url);
+  const url = URL.createObjectURL(blob);
+  box.dataset.url = url;
+  const isVideo = /^video\//.test(blob.type);
+  box.innerHTML = (isVideo ? `<video src="${url}" autoplay loop muted playsinline></video>` : `<img src="${url}" alt="">`) +
+    `<div class="rs"><p><b>${esc(name)}</b></p><p>${info}</p><button type="button" class="btn small" id="res-dl">${icon('i-download')}<span>${esc(t('saveAgain'))}</span></button></div>`;
+  $('res-dl').onclick = () => saveBlob(blob, name);
+  $('result-wrap').hidden = false;
+}
+$('dl').onclick = () => runExport('gif', async (token, progress) => {
+  const r = await encodeGif(S.P, { onProgress: progress, token });
+  if (!r) return;
+  const name = fixName($('o-name').value, 'gif');
+  const blob = new Blob([r.bytes], { type: 'image/gif' });
+  saveBlob(blob, name);
+  showResult(blob, name, t('resInfo', { w: r.W, h: r.H, n: r.frames, size: formatBytes(blob.size, LANG) }));
+  toast(t('done', { name, size: formatBytes(blob.size, LANG) }));
+  return r;
+});
+
+// ============================================================ Tłumaczenie strony
+const PL = { text: new Map(), al: new Map(), title: new Map(), ph: new Map() };
+function captureLang() {
+  $$('[data-i18n]').forEach(el => PL.text.set(el, el.innerHTML));
+  $$('[data-i18n-al]').forEach(el => PL.al.set(el, el.getAttribute('aria-label')));
+  $$('[data-i18n-title]').forEach(el => PL.title.set(el, el.getAttribute('title')));
+  $$('[data-i18n-ph]').forEach(el => PL.ph.set(el, el.getAttribute('placeholder')));
+  PL.docTitle = document.title;
+  const md = document.querySelector('meta[name=description]');
+  PL.desc = md ? md.getAttribute('content') : '';
+}
+const langHooks = [];
+export const onLang = fn => langHooks.push(fn);
+function applyLang() {
+  const en = LANG === 'en';
+  document.documentElement.lang = LANG;
+  $$('.lang a').forEach(a => { if (a.dataset.l === LANG) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current'); });
+  for (const [el, v] of PL.text) el.innerHTML = en && EN[el.dataset.i18n] != null ? EN[el.dataset.i18n] : v;
+  for (const [el, v] of PL.al) el.setAttribute('aria-label', en && EN[el.dataset.i18nAl] != null ? EN[el.dataset.i18nAl] : v);
+  for (const [el, v] of PL.title) el.setAttribute('title', en && EN[el.dataset.i18nTitle] != null ? EN[el.dataset.i18nTitle] : v);
+  for (const [el, v] of PL.ph) el.setAttribute('placeholder', en && EN[el.dataset.i18nPh] != null ? EN[el.dataset.i18nPh] : v);
+  document.title = en ? EN.title : PL.docTitle;
+  const md = document.querySelector('meta[name=description]');
+  if (md) md.setAttribute('content', en ? EN.desc : PL.desc);
+  buildAddSelect();
+  renderLayers();
+  setPlaying(S.playing);
+  if (S.P.images.length) { updateSaveInfo(); if (!S.nameEdited) updateName(); S.dirty = true; loopDirty = true; }
+  for (const fn of langHooks) fn();
+}
+$$('.lang a').forEach(a => a.addEventListener('click', e => {
+  e.preventDefault();
+  LANG = a.dataset.l;
+  try { localStorage.setItem('owngif-lang', LANG); } catch (err) { /* tryb prywatny */ }
+  const u = new URL(location.href);
+  u.searchParams.set('lang', LANG);
+  history.replaceState(null, '', u);
+  applyLang();
+}));
+export const lang = () => LANG;
+
+// ============================================================ Start
+captureLang();
+applyLang();
+showEditor();
+setPlaying(S.playing);
+
+// Dostęp dla testów w przeglądarce (tools/smoke.mjs) i dla kolejnych modułów.
+window.OwnGIF = { S, E, t, addFiles, changed, encodeGif, renderLayers, addEffect, lang: () => LANG };

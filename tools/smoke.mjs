@@ -1,0 +1,108 @@
+// Test w prawdziwej przeglądarce (Chrome/Edge z systemu przez playwright-core):
+// strona bez błędów w konsoli i bez zapytań poza stronę, wrzucenie obrazka → podgląd, efekty, eksport GIF.
+// Użycie: npm run smoke [-- katalog-na-zrzuty]
+import { chromium } from 'playwright-core';
+import { readFile, writeFile, mkdir } from 'node:fs/promises';
+import { join } from 'node:path';
+import { serve } from './serve.mjs';
+import * as H from '../test/helpers.js';
+
+const SHOTS = process.argv[2] || null;
+if (SHOTS) await mkdir(SHOTS, { recursive: true });
+const FIX = join(H.OUT, 'smoke');
+await mkdir(FIX, { recursive: true });
+
+let failed = 0;
+const ok = (cond, msg) => { console.log((cond ? '  ✔ ' : '  ✖ ') + msg); if (!cond) failed++; };
+
+async function launch() {
+  for (const channel of ['chrome', 'msedge']) {
+    try { return await chromium.launch({ channel }); } catch (e) { /* następna */ }
+  }
+  return chromium.launch();
+}
+
+// pliki testowe – własne grafiki
+const fSmiley = join(FIX, 'buźka.png');
+await writeFile(fSmiley, H.encodePng(H.smiley(200)));
+
+const browser = await launch();
+const { server, url } = await serve();
+const consoleErrors = [], external = [];
+
+async function newPage(opts = {}) {
+  const ctx = await browser.newContext(Object.assign({ acceptDownloads: true, serviceWorkers: 'block' }, opts));
+  const page = await ctx.newPage();
+  page.on('console', m => { if ((m.type() === 'error' || m.type() === 'warning') && !/blocked by Playwright/.test(m.text())) consoleErrors.push(m.type() + ': ' + m.text()); });
+  page.on('pageerror', e => consoleErrors.push('pageerror: ' + e.message));
+  page.on('request', r => { const u = r.url(); if (!u.startsWith(url) && !/^(data|blob):/.test(u)) external.push(u); });
+  return page;
+}
+/** Ile pikseli podglądu jest nieprzezroczystych. */
+const pvPixels = page => page.evaluate(() => {
+  const c = document.getElementById('pv'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+  let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 0) n++;
+  return n;
+});
+async function download(page, sel) {
+  const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 60000 }), page.click(sel)]);
+  return { name: dl.suggestedFilename(), bytes: await readFile(await dl.path()) };
+}
+
+try {
+  console.log('PL – komputer');
+  const page = await newPage({ viewport: { width: 1280, height: 900 } });
+  await page.goto(url + '?lang=pl');
+  ok((await page.title()).startsWith('Kreator GIF online'), 'tytuł strony po polsku');
+  ok(await page.locator('#drop').isVisible(), 'pusty stan: strefa „Upuść obrazek”');
+
+  await page.setInputFiles('#file', fSmiley);
+  await page.waitForSelector('#stage:not([hidden])');
+  await page.waitForTimeout(400);
+  ok(await page.locator('#panel').isVisible(), 'po wrzuceniu: podgląd i panel ustawień');
+  ok(await pvPixels(page) > 1000, 'podgląd rysuje obrazek');
+  ok(await page.locator('#layers .layer').count() === 1, 'domyślny efekt: podskok');
+  const f1 = await page.textContent('#fc');
+  await page.waitForTimeout(300);
+  ok(f1 !== await page.textContent('#fc'), 'podgląd się odtwarza (zmienia klatki)');
+  ok(await page.inputValue('#o-name') === 'buzka-podskok.gif', 'nazwa pliku: buzka-podskok.gif');
+  if (SHOTS) await page.screenshot({ path: join(SHOTS, 'desktop-pl.png'), fullPage: false });
+
+  // dodanie efektu obrotu
+  await page.selectOption('#fx-add', 'rotate');
+  await page.click('#fx-add-go');
+  ok(await page.locator('#layers .layer').count() === 2, 'dodano obrót');
+
+  // eksport GIF
+  await page.click('#tab-save');
+  const gif = await download(page, '#dl');
+  const g = H.parseGif(gif.bytes);
+  ok(g.header === 'GIF89a' && g.width === 128 && g.height === 128, 'GIF89a 128×128');
+  ok(g.frames === 40 && g.loop === 0, 'GIF: 40 klatek, pętla bez końca');
+  ok(gif.bytes.length < 256 * 1024, 'GIF mniejszy niż 256 KiB (' + gif.bytes.length + ' B)');
+  ok(await page.locator('#result img').count() === 1, 'wynik pokazany w podglądzie');
+  await writeFile(join(FIX, gif.name), gif.bytes);
+
+  // klawiatura: spacja zatrzymuje podgląd
+  await page.locator('#pv').focus().catch(() => {});
+  await page.keyboard.press('Space');
+  const a = await page.textContent('#fc'); await page.waitForTimeout(250);
+  ok(a === await page.textContent('#fc'), 'spacja: pauza');
+
+  console.log('EN');
+  const en = await newPage({ viewport: { width: 1280, height: 900 } });
+  await en.goto(url + '?lang=en');
+  ok((await en.title()).startsWith('Online GIF maker'), 'title in English');
+  ok((await en.textContent('#pick')).includes('Choose an image'), 'button in English');
+
+  ok(external.length === 0, 'brak zapytań poza stronę' + (external.length ? ': ' + external.join(', ') : ''));
+  ok(consoleErrors.length === 0, 'brak błędów w konsoli' + (consoleErrors.length ? ':\n    ' + consoleErrors.join('\n    ') : ''));
+} catch (e) {
+  console.error(e);
+  failed++;
+} finally {
+  await browser.close();
+  server.close();
+}
+console.log(failed ? `\n${failed} problem(ów)` : '\nWszystko działa');
+process.exit(failed ? 1 : 0);

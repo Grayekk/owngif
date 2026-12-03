@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self'; connect-src 'self' blob: data:; manifest-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>Kreator GIF online – animowane emotki na Discorda i Twitcha, bez znaku wodnego | OwnGIF</title>
+<meta name="description" content="Zrób animowany GIF z obrazka: obrót, podskok, drżenie, tęcza, napisy jak w memach. Emotki na Discorda i Twitcha w dobrym rozmiarze, bez znaku wodnego i bez konta. Pliki nie opuszczają urządzenia.">
+<meta name="theme-color" content="#ff4fa3">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#app" data-i18n="skip">Przejdź do kreatora</a>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M5 20h14"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v12M7 11l5 5 5-5M5 20h14"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5z" fill="currentColor"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="3.2"/></symbol>
+  <symbol id="i-prev" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
+  <symbol id="i-next" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+  <symbol id="i-up" viewBox="0 0 24 24"><path d="m18 15-6-6-6 6"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+  <symbol id="i-grip" viewBox="0 0 24 24"><circle cx="9" cy="6" r="1"/><circle cx="15" cy="6" r="1"/><circle cx="9" cy="12" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="9" cy="18" r="1"/><circle cx="15" cy="18" r="1"/></symbol>
+  <symbol id="i-fx" viewBox="0 0 24 24"><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-save" viewBox="0 0 24 24"><path d="M12 4v12M7 11l5 5 5-5M5 20h14"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></symbol>
+  <symbol id="i-plane" viewBox="0 0 24 24"><path d="M10 14 3 11l1.5-1.5 7 1 4-4.5a2 2 0 0 1 3 3L14 13l1 7-1.5 1.5-3-7"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 5 5 9-10"/></symbol>
+  <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/></symbol>
+</svg>
+
+<header class="wrap top">
+  <a class="brand" href="./" aria-label="OwnGIF – strona główna" data-i18n-al="homeLabel"><img src="logo.svg" alt="" width="36" height="36">OwnGIF</a>
+  <div class="top-r">
+    <nav class="lang" aria-label="Język / Language"><a href="?lang=pl" lang="pl" data-l="pl">PL</a><a href="?lang=en" lang="en" data-l="en">EN</a></nav>
+  </div>
+</header>
+
+<section class="wrap hero" id="hero">
+  <p class="kicker"><i aria-hidden="true"></i><span data-i18n="kicker">Za darmo · bez konta · bez znaku wodnego · działa offline</span></p>
+  <h1 data-i18n="h1">Animowane GIF-y i emotki z jednego obrazka – <em>bez wysyłania plików</em></h1>
+  <p class="lead" data-i18n="lead">Wrzuć obrazek, dodaj obrót, podskok, drżenie albo tęczę i pobierz GIF gotowy na Discorda, Twitcha albo do wiadomości. Wszystko dzieje się w Twojej przeglądarce.</p>
+</section>
+
+<main class="wrap work" id="app" tabindex="-1">
+  <section class="card" id="start">
+    <h2 class="sr-only" data-i18n="hStart">Wybierz obrazek</h2>
+    <div class="drop" id="drop">
+      <svg class="drop-ico" aria-hidden="true"><use href="#i-upload"/></svg>
+      <p class="drop-t" data-i18n="dropT">Upuść obrazek</p>
+      <p class="drop-s" data-i18n="dropS">PNG (także z przezroczystością), JPG, WebP albo SVG. Kilka obrazków naraz = pokaz slajdów.</p>
+      <button type="button" class="btn primary big" id="pick"><svg><use href="#i-plus"/></svg><span data-i18n="pick">Wybierz obrazek</span></button>
+      <p class="drop-h" data-i18n="dropH">albo wklej ze schowka (Ctrl+V)</p>
+      <p class="drop-priv"><svg aria-hidden="true"><use href="#i-lock"/></svg><span data-i18n="dropPriv">Obrazek zostaje na Twoim urządzeniu</span></p>
+    </div>
+    <input type="file" id="file" multiple accept=".png,.jpg,.jpeg,.webp,.svg,image/png,image/jpeg,image/webp,image/svg+xml" hidden>
+  </section>
+
+  <section class="stage" id="stage" aria-labelledby="h-pv" hidden>
+    <div class="card">
+      <h2 id="h-pv" class="sr-only" data-i18n="hPv">Podgląd animacji</h2>
+      <div class="pv" id="pv-box">
+        <canvas id="pv" width="128" height="128" role="img" aria-label="Podgląd animacji" data-i18n-al="pvLabel"></canvas>
+        <span class="pv-size" id="pv-size" aria-hidden="true"></span>
+      </div>
+      <div class="ctl">
+        <button type="button" class="icon-btn" id="play" aria-label="Pauza" data-i18n-al="pause" title="Pauza (spacja)"><svg><use href="#i-pause"/></svg></button>
+        <button type="button" class="icon-btn small" id="fprev" aria-label="Poprzednia klatka" data-i18n-al="fprev"><svg><use href="#i-prev"/></svg></button>
+        <input type="range" id="scrub" min="0" max="39" value="0" step="1" aria-label="Klatka" data-i18n-al="frameL">
+        <button type="button" class="icon-btn small" id="fnext" aria-label="Następna klatka" data-i18n-al="fnext"><svg><use href="#i-next"/></svg></button>
+        <span class="fc" id="fc" aria-live="off"></span>
+      </div>
+      <div class="ctl">
+        <span class="hint" style="margin:0" id="pv-bg-l" data-i18n="pvBg">Tło podglądu</span>
+        <div class="pv-bgs" role="group" aria-labelledby="pv-bg-l">
+          <button type="button" class="b-chk" data-pvbg="chk" aria-pressed="true" aria-label="Szachownica (przezroczystość)" data-i18n-al="pvChk"></button>
+          <button type="button" class="b-dark" data-pvbg="dark" aria-pressed="false" aria-label="Ciemne (Discord)" data-i18n-al="pvDark"></button>
+          <button type="button" class="b-light" data-pvbg="light" aria-pressed="false" aria-label="Jasne" data-i18n-al="pvLight"></button>
+        </div>
+      </div>
+    </div>
+    <button type="button" class="btn small ghost more-toggle" id="more-toggle" aria-expanded="false" data-i18n="moreToggle">Pętla, podgląd w czacie i wynik</button>
+    <div class="card more" id="more">
+      <p class="sub-h"><span data-i18n="loopH">Przejście pętli</span> <span class="ok-badge" data-i18n="loopOk">bezszwowa</span></p>
+      <div class="loopstrip" id="loopstrip" aria-describedby="loop-hint"></div>
+      <p class="hint" id="loop-hint" data-i18n="loopHint">Ostatnie klatki przechodzą płynnie w pierwsze – każdy efekt wykonuje całkowitą liczbę cykli w czasie animacji.</p>
+      <p class="sub-h" style="margin-top:14px" data-i18n="chatH">Jak w czacie (prawdziwy rozmiar)</p>
+      <div class="chat" id="chat">
+        <div class="chat-row dark"><span class="msg"><b>Ola</b> <span data-i18n="chatMsg">to ja w poniedziałek</span> <canvas data-chat="22" width="22" height="22"></canvas></span><figure><canvas data-chat="48" width="48" height="48"></canvas><figcaption>48</figcaption></figure><figure><canvas data-chat="128" width="128" height="128"></canvas><figcaption>128</figcaption></figure></div>
+        <div class="chat-row light"><span class="msg"><b>Ola</b> <span data-i18n="chatMsg">to ja w poniedziałek</span> <canvas data-chat="22" width="22" height="22"></canvas></span><figure><canvas data-chat="48" width="48" height="48"></canvas><figcaption>48</figcaption></figure><figure><canvas data-chat="128" width="128" height="128"></canvas><figcaption>128</figcaption></figure></div>
+      </div>
+      <div id="result-wrap" hidden>
+        <p class="sub-h" style="margin-top:14px" data-i18n="resultH">Gotowy plik</p>
+        <div class="result" id="result"></div>
+      </div>
+    </div>
+    <div class="notices" id="notices" aria-live="polite"></div>
+  </section>
+
+  <aside class="card panel" id="panel" aria-label="Ustawienia" data-i18n-al="panelLabel" hidden>
+    <div class="ptabs" role="tablist" id="ptabs" aria-label="Ustawienia" data-i18n-al="panelLabel">
+      <button type="button" role="tab" id="tab-fx" aria-controls="p-fx" aria-selected="true" data-tab="fx"><svg aria-hidden="true"><use href="#i-fx"/></svg><span data-i18n="tabFx">Efekty</span></button>
+      <button type="button" role="tab" id="tab-save" aria-controls="p-save" aria-selected="false" data-tab="save" tabindex="-1"><svg aria-hidden="true"><use href="#i-save"/></svg><span data-i18n="tabSave">Zapis</span></button>
+    </div>
+
+    <section class="pbody" role="tabpanel" id="p-fx" aria-labelledby="tab-fx">
+      <div class="addfx">
+        <label for="fx-add" class="sr-only" data-i18n="fxAddL">Efekt do dodania</label>
+        <select id="fx-add"></select>
+        <button type="button" class="btn" id="fx-add-go"><svg><use href="#i-plus"/></svg><span data-i18n="fxAdd">Dodaj</span></button>
+      </div>
+      <ul class="layers" id="layers" aria-label="Aktywne efekty" data-i18n-al="layersL" data-empty="Brak efektów – dodaj efekt albo wybierz zestaw."></ul>
+      <p class="hint" data-i18n="layersHint">Efekty działają jak warstwy: górny działa na wszystko pod nim. Kolejność zmienisz przeciągając albo strzałkami.</p>
+    </section>
+
+    <section class="pbody" role="tabpanel" id="p-save" aria-labelledby="tab-save" hidden>
+      <div class="fields2">
+        <div class="field">
+          <label for="o-size"><span data-i18n="oSize">Rozmiar (dłuższy bok)</span></label>
+          <input type="number" id="o-size" min="16" max="1920" step="1" inputmode="numeric" aria-describedby="o-dims">
+          <p class="hint" id="o-dims"></p>
+        </div>
+        <div class="field">
+          <label for="o-loops"><span data-i18n="oLoops">Powtórzenia</span></label>
+          <select id="o-loops">
+            <option value="0" data-i18n="loopsInf">bez końca</option>
+            <option value="1">1×</option><option value="2">2×</option><option value="3">3×</option><option value="5">5×</option><option value="10">10×</option>
+          </select>
+        </div>
+      </div>
+      <div class="field">
+        <label for="o-fps"><span data-i18n="oFps">Klatki na sekundę</span><output id="o-fps-o" for="o-fps"></output></label>
+        <input type="range" id="o-fps" min="10" max="50" step="1">
+      </div>
+      <div class="field" id="o-dur-f">
+        <label for="o-dur"><span data-i18n="oDur">Długość</span><output id="o-dur-o" for="o-dur"></output></label>
+        <input type="range" id="o-dur" min="0.5" max="10" step="0.1">
+      </div>
+      <div class="field">
+        <label for="o-colors"><span data-i18n="oColors">Liczba kolorów</span><output id="o-colors-o" for="o-colors"></output></label>
+        <input type="range" id="o-colors" min="2" max="256" step="1">
+      </div>
+      <label class="check"><input type="checkbox" id="o-dither"><span data-i18n="oDither">Dithering (gładsze przejścia kolorów, większy plik)</span></label>
+      <div class="field">
+        <label for="o-name" data-i18n="oName">Nazwa pliku</label>
+        <input type="text" id="o-name" spellcheck="false" autocomplete="off">
+      </div>
+      <button type="button" class="btn primary wide big" id="dl"><svg><use href="#i-download"/></svg><span data-i18n="dlGif">Pobierz GIF</span></button>
+      <div class="prog" id="prog" hidden>
+        <progress id="prog-bar" max="100" value="0"></progress><span id="prog-t" aria-live="polite"></span>
+        <button type="button" class="btn small" id="cancel" data-i18n="cancel">Anuluj</button>
+      </div>
+    </section>
+  </aside>
+</main>
+
+<section class="wrap info" id="info" aria-labelledby="h-why">
+  <h2 id="h-why" data-i18n="whyH">Dlaczego OwnGIF</h2>
+  <div class="cols">
+    <div class="card"><h3><svg aria-hidden="true"><use href="#i-check"/></svg><span data-i18n="why1H">Bez znaku wodnego i bez konta</span></h3><p data-i18n="why1P">Nie ma planu płatnego, limitu plików ani „wersji darmowej” z logo w rogu. Pobierasz czysty GIF.</p></div>
+    <div class="card"><h3><svg aria-hidden="true"><use href="#i-lock"/></svg><span data-i18n="why2H">Pliki zostają na urządzeniu</span></h3><p data-i18n="why2P">Obrazek nie jest nigdzie wysyłany – animację liczy i koduje Twoja przeglądarka.</p></div>
+    <div class="card"><h3><svg aria-hidden="true"><use href="#i-plane"/></svg><span data-i18n="why3H">Działa w trybie samolotowym</span></h3><p data-i18n="why3P">Otwórz OwnGIF, włącz tryb samolotowy i dalej twórz. Działa, bo nic nie musi iść przez internet.</p></div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <span>OwnGIF · <span data-i18n="footFree">darmowy i otwarty (MIT)</span> · <a href="https://github.com/Grayekk/owngif" data-i18n="footSrc">kod źródłowy</a></span>
+    <span><span data-i18n="footBy">Zrobione przez</span> <a href="https://grayekk.github.io/">Grayekk</a></span>
+  </div>
+</footer>
+
+<div class="drop-overlay" id="drop-overlay" aria-hidden="true" hidden><div><svg><use href="#i-upload"/></svg><p data-i18n="dropOver">Upuść, żeby dodać obrazek</p></div></div>
+<div id="toast" role="status" aria-live="polite"></div>
+<noscript><p style="text-align:center;padding:20px">OwnGIF wymaga włączonego JavaScriptu. / OwnGIF needs JavaScript.</p></noscript>
+<script type="module" src="app.js"></script>
+</body>
+</html>
