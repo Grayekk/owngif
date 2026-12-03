@@ -332,3 +332,4 @@ kbd{display:inline-block;min-width:24px;padding:1px 6px;border:1px solid var(--l
 .land li{margin:6px 0}
 
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+.land-demo img{display:block;border-radius:18px;background:var(--surface-2);border:1px solid var(--line)}

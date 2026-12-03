@@ -1397,7 +1397,21 @@ showEditor();
 setPlaying(S.playing);
 renderImages();
 syncFormat();
-restoreLast();
+// strony docelowe (np. /emotki-discord/) otwierają kreator z profilem lub zestawem: ?profile=discord, ?preset=spin
+(() => {
+  const q = new URLSearchParams(location.search), pr = q.get('profile'), ps = q.get('preset');
+  if (!pr && !ps) { restoreLast(); return; }
+  if (pr && PROFILES[pr]) { S.P = applyProfile(S.P, pr); renderProfiles(); }
+  if (ps && PRESETS.some(p => p.id === ps)) { S.P.effects = presetEffects(ps); renderLayers(); }
+  changed();
+})();
+
+// praca offline: Service Worker (pomijany przez ?nosw)
+if ('serviceWorker' in navigator && window.isSecureContext && !/[?&]nosw/.test(location.search)) {
+  const hadController = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.register('sw.js').catch(e => console.warn('sw', e));
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadController) notice(esc(t('swUpdated')), 'info', 'sw'); });
+}
 
 // Dostęp dla testów w przeglądarce (tools/smoke.mjs) i dla kolejnych modułów.
 window.OwnGIF = { S, E, t, addFiles, changed, encodeGif, renderLayers, addEffect, applyPreset, renderImages, loadProjectFile, newProject, fmtOk, fmtReady, lang: () => LANG };
