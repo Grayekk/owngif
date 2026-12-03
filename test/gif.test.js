@@ -111,3 +111,19 @@ test('każdy efekt daje poprawny GIF (do obejrzenia w test/output/efekty/)', asy
     assert.ok(g.header === 'GIF89a' && g.frames === 40 && g.width === 96, id);
   }
 });
+
+test('Dopasuj do limitu na prawdziwym kodowaniu: ciężka emotka zmieści się w 256 KiB (Discord)', async () => {
+  const { fitToLimit, PROFILES } = await import('../lib/profiles.js');
+  // „zdjęcie” z tęczą, drżeniem i ditheringiem przy 50 kl./s – na pewno ponad limit
+  const p = project(PHOTO, ['rainbow', ['shake', { s: 60 }]], { frame: { aspect: '1:1', fit: 'cover' }, bg: { type: 'blur' }, out: { size: 128, fps: 50, dur: 3, dither: true } });
+  const measure = async q => (await makeGif(q, render(PHOTO))).bytes.length;
+  const before = await measure(p);
+  assert.ok(before > PROFILES.discord.limit, 'przed: ' + before);
+  const r = await fitToLimit(p, PROFILES.discord.limit, measure);
+  assert.ok(r.ok && r.bytes <= PROFILES.discord.limit, 'po: ' + r.bytes);
+  const g = await makeGif(r.P, render(PHOTO));
+  save('dopasowana-256k.gif', g.bytes);
+  const info = parseGif(g.bytes);
+  assert.ok(g.bytes.length <= 256 * 1024 && info.header === 'GIF89a' && info.width === 128);
+  assert.ok(r.changes.length >= 1, r.changes.map(c => c.key + ': ' + c.from + '→' + c.to).join(', '));
+});

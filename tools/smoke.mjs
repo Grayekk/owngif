@@ -6,6 +6,7 @@ import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { serve } from './serve.mjs';
 import * as H from '../test/helpers.js';
+import JSZip from 'jszip';
 
 const SHOTS = process.argv[2] || null;
 if (SHOTS) await mkdir(SHOTS, { recursive: true });
@@ -149,6 +150,44 @@ try {
   const noText = await download(page, '#dl');
   ok(withText > noText.bytes.length * 1.05, `napis trafia do GIF-a (${withText} B z napisem, ${noText.bytes.length} B bez)`);
   await writeFile(join(FIX, gif.name), gif.bytes);
+
+  // profile, waga, ostrzeżenia, „Dopasuj do limitu”, paczka Twitch
+  await page.waitForFunction(() => /KB/.test(document.getElementById('weight-t').textContent), null, { timeout: 30000 });
+  ok(/256 KB/.test(await page.textContent('#weight-t')), 'licznik wagi z limitem Discorda: ' + (await page.textContent('#weight-t')).trim());
+  await page.click('[data-profile="twitch"]');
+  ok(await page.textContent('#pv-size') === '112 × 112', 'profil Twitch: 112 × 112');
+  ok(await page.locator('#pack').isVisible(), 'przycisk paczki Twitch');
+  await page.click('#tab-fx');
+  await page.selectOption('#fx-add', 'blink'); await page.click('#fx-add-go');
+  await page.locator('#layers .layer:last-child input[data-k="n"]').fill('8');
+  await page.click('#tab-save');
+  ok((await page.textContent('#warns')).includes('3 razy na sekundę'), 'ostrzeżenie o miganiu (Twitch)');
+  await page.locator('#layers .layer:last-child [data-rm]').click({ force: true }).catch(() => {});
+  await page.evaluate(() => { const S = window.OwnGIF.S; S.P.effects = S.P.effects.filter(e => e.type !== 'blink'); window.OwnGIF.renderLayers(); window.OwnGIF.changed(); });
+  const zipDl = await download(page, '#pack');
+  const zip = await JSZip.loadAsync(zipDl.bytes);
+  const names = Object.keys(zip.files).sort();
+  ok(names.length === 3 && names.every(n => /-(112|56|28)\.gif$/.test(n)), 'ZIP: 112, 56 i 28 px – ' + names.join(', '));
+  let packOk = true;
+  for (const n of names) {
+    const b = await zip.file(n).async('uint8array'), gi = H.parseGif(b), sz = +/-(\d+)\.gif$/.exec(n)[1];
+    if (gi.width !== sz || gi.height !== sz || b.length >= 512000 || gi.frames > 60) packOk = false;
+  }
+  ok(packOk, 'każdy plik paczki: właściwy rozmiar, < 512 KB, ≤ 60 klatek');
+  await writeFile(join(FIX, zipDl.name), zipDl.bytes);
+  // ciężka emotka Discorda → „Dopasuj do limitu”
+  await page.click('[data-profile="discord"]');
+  await page.evaluate(() => { const S = window.OwnGIF.S; S.P.out.fps = 50; S.P.out.dur = 4; S.P.out.dither = true; S.P.bg.type = 'blur'; window.OwnGIF.changed(); });
+  await page.click('#tab-fx'); await page.click('[data-preset="rainbow"]'); await page.click('#tab-save');
+  await page.waitForSelector('#fit:not([hidden])', { timeout: 60000 });
+  ok(true, 'ponad limit: pojawia się „Dopasuj do limitu”');
+  await page.click('#fit');
+  await page.waitForSelector('#fit-res:not([hidden])', { timeout: 120000 });
+  ok(/mieści się|fits/.test(await page.textContent('#fit-res')), 'dopasowano: ' + (await page.textContent('#fit-res')).replace(/\s+/g, ' ').slice(0, 140));
+  const fitted = await download(page, '#dl');
+  ok(fitted.bytes.length <= 256 * 1024 && H.parseGif(fitted.bytes).width === 128, 'emotka po dopasowaniu ≤ 256 KiB (' + fitted.bytes.length + ' B)');
+  await writeFile(join(FIX, 'discord-dopasowana.gif'), fitted.bytes);
+  if (SHOTS) await page.screenshot({ path: join(SHOTS, 'save-pl.png') });
 
   // klawiatura: spacja zatrzymuje podgląd
   await page.locator('#pv').focus().catch(() => {});

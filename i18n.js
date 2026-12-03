@@ -49,7 +49,8 @@ export const EN = {
   cropH: 'Crop the image', close: 'Close', prevImg: 'Previous image', nextImg: 'Next image',
   cropBoxL: 'Crop area – arrows: move, Shift+arrows: resize',
   cropHint: 'Drag the frame or its corners. Keyboard: arrows move it, Shift + arrows resize it.',
-  cropFull: 'Whole image', cropOk: 'Crop'
+  cropFull: 'Whole image', cropOk: 'Crop',
+  profH: 'Ready-made profiles', fitGo: 'Fit to the limit', outH: 'File settings', packGo: 'Twitch pack: 112, 56 and 28 px (ZIP)'
 };
 
 export const M = {
@@ -58,6 +59,28 @@ export const M = {
   matteNA: ['Tło jest pełne, więc ten kolor nie ma znaczenia (GIF nie ma przezroczystości).', 'The background is solid, so this colour does not matter (the GIF has no transparency).'],
   cropWhich: ['Obrazek {i} z {n}', 'Image {i} of {n}'],
   cropped: ['Przycięto do {w} × {h} px', 'Cropped to {w} × {h} px'],
+  weightEst: ['Szacowana waga: <b>≈ {size}</b>', 'Estimated size: <b>≈ {size}</b>'],
+  weightExact: ['Waga pliku: <b>{size}</b>', 'File size: <b>{size}</b>'],
+  weightLimit: [' z limitu {limit}', ' of the {limit} limit'],
+  weightCalc: ['Liczę wagę pliku…', 'Calculating the file size…'],
+  weightOk: ['Mieści się w limicie profilu „{name}”.', 'Fits the “{name}” profile limit.'],
+  weightNoLimit: ['Ten profil nie ma limitu wagi.', 'This profile has no size limit.'],
+  overLimit: ['Plik przekracza limit {limit} – kliknij „Dopasuj do limitu” albo zmniejsz rozmiar, liczbę kolorów, FPS lub długość.', 'The file is over the {limit} limit – click “Fit to the limit” or reduce the size, colours, FPS or length.'],
+  tooManyFrames: ['Twitch przyjmuje maks. {max} klatek, a animacja ma {n} – zmniejsz FPS albo długość.', 'Twitch accepts at most {max} frames and the animation has {n} – lower the FPS or the length.'],
+  flashing: ['Efekt miga ok. {rate} razy na sekundę – Twitch zabrania emotek migających częściej niż {max} razy na sekundę (ryzyko dla osób z padaczką fotogenną).', 'The effect flashes about {rate} times per second – Twitch does not allow emotes that flash more than {max} times per second (photosensitive epilepsy risk).'],
+  fitting: ['Dopasowuję… próba {n}: {colors} kolorów, {fps} kl./s, {dur} s, {size} px', 'Fitting… try {n}: {colors} colours, {fps} fps, {dur} s, {size} px'],
+  fitDone: ['Gotowe – plik ma {size} i mieści się w limicie. Zmieniono:', 'Done – the file is {size} and fits the limit. Changed:'],
+  fitNoChange: ['Plik już mieści się w limicie – nic nie trzeba zmieniać.', 'The file already fits – nothing to change.'],
+  fitFail: ['Nie udało się zmieścić w limicie nawet przy najmniejszych ustawieniach ({size}). Spróbuj krótszej animacji albo prostszego obrazka.', 'Could not fit the limit even with the smallest settings ({size}). Try a shorter animation or a simpler image.'],
+  ch_dither: ['Dithering: wyłączony', 'Dithering: off'],
+  ch_colors: ['Liczba kolorów: {from} → {to}', 'Colours: {from} → {to}'],
+  ch_fps: ['Klatki na sekundę: {from} → {to}', 'Frames per second: {from} → {to}'],
+  ch_dur: ['Długość: {from} s → {to} s', 'Length: {from} s → {to} s'],
+  ch_size: ['Rozmiar: {from} → {to} px', 'Size: {from} → {to} px'],
+  profApplied: ['Profil: {name}', 'Profile: {name}'],
+  packing: ['Paczka Twitch: {s} px…', 'Twitch pack: {s} px…'],
+  packDone: ['Paczka gotowa: {list}', 'Pack ready: {list}'],
+  zipInfo: ['{n} plików · <b>{size}</b>', '{n} files · <b>{size}</b>'],
   emptyLayers: ['Brak efektów – dodaj efekt albo wybierz zestaw.', 'No effects – add one or pick a preset.'],
   p_s: ['Siła', 'Strength'], p_n: ['Liczba cykli', 'Cycles'], p_dir: ['Kierunek', 'Direction'], p_mode: ['Tryb', 'Mode'],
   p_ease: ['Krzywa ruchu', 'Easing'], p_squash: ['Spłaszczenie przy lądowaniu', 'Squash on landing'],

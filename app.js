@@ -12,6 +12,7 @@ import { outName, fixName, formatBytes } from './lib/names.js';
 import * as Text from './lib/text.js';
 import { PRESETS, presetEffects, randomEffects } from './lib/presets.js';
 import { SAMPLES, drawSample } from './lib/samples.js';
+import { PROFILES, PROFILE_IDS, applyProfile, fitToLimit, profileWarnings } from './lib/profiles.js';
 import { EN, M } from './i18n.js';
 
 // ============================================================ Język
@@ -743,6 +744,7 @@ function setBusy(on, label) {
   $('prog').hidden = !on;
   $('dl').disabled = on;
   if (on) { $('prog-bar').value = 0; $('prog-t').textContent = label || ''; }
+  $('fit').disabled = on; $('pack').disabled = on;
 }
 export async function runExport(kind, fn) {
   if (S.busy) return;
@@ -778,6 +780,8 @@ $('dl').onclick = () => runExport('gif', async (token, progress) => {
   const name = fixName($('o-name').value, 'gif');
   const blob = new Blob([r.bytes], { type: 'image/gif' });
   saveBlob(blob, name);
+  S.est = { bytes: blob.size, exact: true, key: estKey() };
+  renderWeight();
   showResult(blob, name, t('resInfo', { w: r.W, h: r.H, n: r.frames, size: formatBytes(blob.size, LANG) }));
   toast(t('done', { name, size: formatBytes(blob.size, LANG) }));
   return r;
@@ -937,6 +941,142 @@ $$('[data-close]').forEach(b => b.addEventListener('click', () => b.closest('dia
   });
   window.addEventListener('resize', () => { if ($('crop-dlg').open) drawCropBox(); });
 })();
+
+// ============================================================ Profile, waga pliku, „Dopasuj do limitu”, paczka Twitch
+function renderProfiles() {
+  $('profiles').innerHTML = PROFILE_IDS.map(id => {
+    const p = PROFILES[id];
+    return `<button type="button" data-profile="${id}" aria-pressed="${S.P.profile === id}"><b>${esc(p.name[L()])}</b><span>${esc(p.desc[L()])}</span></button>`;
+  }).join('');
+}
+$('profiles').addEventListener('click', e => {
+  const b = e.target.closest('[data-profile]');
+  if (!b) return;
+  const images = S.P.images;
+  S.P = applyProfile(S.P, b.dataset.profile);
+  S.P.images = images;
+  $('fit-res').hidden = true;
+  renderProfiles();
+  changed();
+  toast(t('profApplied', { name: PROFILES[b.dataset.profile].name[L()] }));
+});
+
+S.est = null; // { bytes, exact, key }
+let estTimer = null, estToken = null;
+const estKey = () => JSON.stringify([S.P.out, S.P.frame, S.P.bg, S.P.matte, S.P.effects, S.P.text, S.P.slides, S.P.images.map(i => [i.id, i.crop])]);
+function scheduleEstimate() {
+  clearTimeout(estTimer);
+  if (!S.P.images.length) return;
+  if (S.est && S.est.key === estKey()) { renderWeight(); return; }
+  S.est = null;
+  renderWeight();
+  estTimer = setTimeout(estimate, 450);
+}
+async function estimate() {
+  if (S.busy) { estTimer = setTimeout(estimate, 800); return; }
+  if (S.est && S.est.key === estKey()) return;
+  if (estToken && estToken.cancel) estToken.cancel();
+  const token = { cancelled: false, cancel: null }, key = estKey();
+  estToken = token;
+  const plan = exportPlan(S.P);
+  // małe animacje kodujemy w całości (dokładna waga), duże – co n-tą klatkę i przeliczamy
+  const exact = plan.W * plan.H * plan.frames <= 128 * 128 * 240;
+  try {
+    const r = await encodeGif(S.P, exact ? { token } : { token, maxFrames: 10 });
+    if (estToken !== token || key !== estKey()) return;
+    const bytes = exact ? r.bytes.length : Math.round(900 + (r.bytes.length - 900) * plan.frames / r.frames);
+    S.est = { bytes, exact, key };
+    renderWeight();
+  } catch (e) { if (!/cancelled/.test(e.message)) console.warn('estimate', e); }
+}
+function renderWeight() {
+  const pr = PROFILES[S.P.profile] || PROFILES.custom, est = S.est;
+  const box = $('weight'), bar = $('weight-bar');
+  if (!est) { $('weight-t').textContent = t('weightCalc'); bar.hidden = true; $('weight-h').textContent = ''; box.classList.remove('over'); }
+  else {
+    const size = formatBytes(est.bytes, LANG);
+    $('weight-t').innerHTML = t(est.exact ? 'weightExact' : 'weightEst', { size }) + (pr.limit ? esc(t('weightLimit', { limit: pr.limitLabel })) : '');
+    bar.hidden = !pr.limit;
+    if (pr.limit) bar.firstElementChild.style.width = Math.min(100, est.bytes / pr.limit * 100) + '%';
+    const over = !!pr.limit && est.bytes > pr.limit;
+    box.classList.toggle('over', over);
+    $('weight-h').textContent = !pr.limit ? t('weightNoLimit') : over ? '' : t('weightOk', { name: pr.name[L()] });
+  }
+  const warns = profileWarnings(S.P, est ? est.bytes : null, E.flashRate(S.P.effects, E.loopDuration(S.P)));
+  $('warns').innerHTML = warns.map(w => `<p class="note ${w.key === 'overLimit' ? 'bad' : ''}"><span>${esc(t(w.key, w))}</span></p>`).join('');
+  $('fit').hidden = !pr.limit || !warns.some(w => w.key === 'overLimit' || w.key === 'tooManyFrames');
+  $('pack').hidden = !pr.pack;
+}
+onChange(scheduleEstimate);
+onLang(() => { renderProfiles(); if (S.P.images.length) renderWeight(); });
+
+const changeText = c => c.key === 'dither' ? t('ch_dither') : t('ch_' + c.key, { from: c.key === 'dur' ? fmtNum(c.from) : c.from, to: c.key === 'dur' ? fmtNum(c.to) : c.to });
+/** Pomiar wagi dla „Dopasuj do limitu” – pełne kodowanie w Workerze. */
+const measurer = token => async q => {
+  if (token.cancelled) throw new Error('cancelled');
+  return (await encodeGif(q, { token })).bytes.length;
+};
+$('fit').onclick = () => runExport('fit', async token => {
+  const pr = PROFILES[S.P.profile];
+  $('prog-bar').removeAttribute('value');
+  const r = await fitToLimit(S.P, pr.limit, measurer(token), {
+    maxFrames: pr.maxFrames,
+    onStep: (q, n) => { $('prog-t').textContent = t('fitting', { n, colors: q.out.colors, fps: q.out.fps, dur: fmtNum(E.loopDuration(q)), size: q.out.size }); }
+  });
+  const images = S.P.images;
+  S.P = r.P; S.P.images = images;
+  const ul = $('fit-res');
+  ul.hidden = false;
+  if (!r.ok) ul.innerHTML = `<li>${esc(t('fitFail', { size: formatBytes(r.bytes, LANG) }))}</li>`;
+  else if (!r.changes.length) ul.innerHTML = `<li>${esc(t('fitNoChange'))}</li>`;
+  else ul.innerHTML = `<li style="list-style:none;margin-left:-20px">${esc(t('fitDone', { size: formatBytes(r.bytes, LANG) }))}</li>` + r.changes.map(c => `<li>${esc(changeText(c))}</li>`).join('');
+  changed();
+  clearTimeout(estTimer);
+  if (estToken && estToken.cancel) estToken.cancel();
+  S.est = { bytes: r.bytes, exact: true, key: estKey() };
+  renderWeight();
+  $('prog-bar').value = 0;
+  return r;
+});
+
+let jszip = null;
+/** JSZip (UMD) ładujemy na żądanie jako zwykły skrypt – z vendor/, bez sieci zewnętrznej. */
+export function loadJSZip() {
+  if (window.JSZip) return Promise.resolve(window.JSZip);
+  if (!jszip) jszip = new Promise((resolve, reject) => {
+    const sc = document.createElement('script');
+    sc.src = 'vendor/jszip/jszip.min.js';
+    sc.onload = () => resolve(window.JSZip);
+    sc.onerror = () => reject(new Error('JSZip'));
+    document.head.appendChild(sc);
+  });
+  return jszip;
+}
+$('pack').onclick = () => runExport('pack', async (token, progress) => {
+  const pack = PROFILES.twitch.pack, JSZip = await loadJSZip(), zip = new JSZip();
+  const base = fixName($('o-name').value, 'gif').replace(/\.gif$/, '');
+  const done = [];
+  for (let k = 0; k < pack.sizes.length; k++) {
+    const sz = pack.sizes[k];
+    $('prog-t').textContent = t('packing', { s: sz });
+    let q = JSON.parse(JSON.stringify(S.P));
+    q.out.size = sz;
+    let r = await encodeGif(q, { token, onProgress: p => progress((k + p) / pack.sizes.length) });
+    if (r.bytes.length > pack.limit) { // za duży: dopasuj (bez zmniejszania rozmiaru)
+      const f = await fitToLimit(q, pack.limit, measurer(token), { maxFrames: PROFILES.twitch.maxFrames, floors: { size: sz } });
+      r = await encodeGif(f.P, { token });
+    }
+    zip.file(base + '-' + sz + '.gif', r.bytes);
+    done.push(sz + ' px: ' + formatBytes(r.bytes.length, LANG));
+  }
+  const blob = await zip.generateAsync({ type: 'blob', compression: 'STORE' });
+  const name = base + '-twitch.zip';
+  saveBlob(blob, name);
+  toast(t('packDone', { list: done.join(', ') }));
+  $('result-wrap').hidden = false;
+  $('result').innerHTML = `<div class="rs"><p><b>${esc(name)}</b></p><p>${esc(done.join(' · '))}</p></div>`;
+  return blob;
+});
 
 // ============================================================ Tłumaczenie strony
 const PL = { text: new Map(), al: new Map(), title: new Map(), ph: new Map() };
