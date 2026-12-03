@@ -38,6 +38,8 @@
   <symbol id="i-crop" viewBox="0 0 24 24"><path d="M6 2v14a2 2 0 0 0 2 2h14M2 6h14a2 2 0 0 1 2 2v14"/></symbol>
   <symbol id="i-fit" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5M9 12h6"/></symbol>
   <symbol id="i-zip" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M11 6h1M11 9h1M11 12h1M10 15h3v3h-3z"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></symbol>
+  <symbol id="i-share" viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/></symbol>
   <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/></symbol>
 </svg>
 
@@ -69,7 +71,7 @@
       <h2 data-i18n="exH">Albo wypróbuj przykład</h2>
       <ul class="ex-list" id="ex-list"></ul>
     </div>
-    <input type="file" id="file" multiple accept=".png,.jpg,.jpeg,.webp,.svg,image/png,image/jpeg,image/webp,image/svg+xml" hidden>
+    <input type="file" id="file" multiple accept=".png,.jpg,.jpeg,.webp,.svg,.json,image/png,image/jpeg,image/webp,image/svg+xml" hidden>
   </section>
 
   <section class="stage" id="stage" aria-labelledby="h-pv" hidden>
@@ -122,7 +124,20 @@
     </div>
 
     <section class="pbody" role="tabpanel" id="p-fx" aria-labelledby="tab-fx">
-      <h3 id="h-presets" data-i18n="presetsH">Gotowe zestawy</h3>
+      <h3 id="h-imgs" data-i18n="imgsH">Obrazki</h3>
+      <ul class="imgs" id="imgs" aria-labelledby="h-imgs" aria-describedby="imgs-hint"></ul>
+      <p class="hint top" id="imgs-hint" data-i18n="imgsHint">Dodaj kilka obrazków, żeby zrobić pokaz slajdów. Kolejność zmienisz przeciągając albo strzałkami.</p>
+      <div id="slides-opts" hidden>
+        <div class="field"><label for="sl-per"><span data-i18n="slPer">Czas na slajd</span><output id="sl-per-o" for="sl-per"></output></label><input type="range" id="sl-per" min="0.3" max="5" step="0.1"></div>
+        <fieldset class="seg" id="sl-trans">
+          <legend data-i18n="slTrans">Przejście</legend>
+          <label><input type="radio" name="sltrans" value="cut"><span data-i18n="slCut">cięcie</span></label>
+          <label><input type="radio" name="sltrans" value="fade"><span data-i18n="slFade">przenikanie</span></label>
+          <label><input type="radio" name="sltrans" value="slide"><span data-i18n="slSlide">przesunięcie</span></label>
+        </fieldset>
+        <div class="field" id="sl-tr-f"><label for="sl-tr"><span data-i18n="slTr">Długość przejścia</span><output id="sl-tr-o" for="sl-tr"></output></label><input type="range" id="sl-tr" min="0.1" max="1.5" step="0.05"></div>
+      </div>
+      <h3 class="sep" id="h-presets" data-i18n="presetsH">Gotowe zestawy</h3>
       <div class="presets" id="presets" role="group" aria-labelledby="h-presets"></div>
       <h3 class="sep" data-i18n="layersH">Twoje efekty</h3>
       <div class="addfx">
@@ -236,13 +251,21 @@
       <button type="button" class="btn wide" id="fit" hidden><svg><use href="#i-fit"/></svg><span data-i18n="fitGo">Dopasuj do limitu</span></button>
       <ul class="changes" id="fit-res" hidden></ul>
       <h3 class="sep" data-i18n="outH">Ustawienia pliku</h3>
+      <fieldset class="seg" id="fmt">
+        <legend data-i18n="fmtL">Format</legend>
+        <label><input type="radio" name="fmt" value="gif"><span>GIF</span></label>
+        <label id="fmt-mp4"><input type="radio" name="fmt" value="mp4"><span>MP4</span></label>
+        <label id="fmt-webm"><input type="radio" name="fmt" value="webm"><span>WebM</span></label>
+        <label><input type="radio" name="fmt" value="png"><span data-i18n="fmtPng">klatki PNG (ZIP)</span></label>
+      </fieldset>
+      <p class="hint top" id="fmt-note" aria-live="polite"></p>
       <div class="fields2">
         <div class="field">
           <label for="o-size"><span data-i18n="oSize">Rozmiar (dłuższy bok)</span></label>
           <input type="number" id="o-size" min="16" max="1920" step="1" inputmode="numeric" aria-describedby="o-dims">
           <p class="hint" id="o-dims"></p>
         </div>
-        <div class="field">
+        <div class="field" id="o-loops-f">
           <label for="o-loops"><span data-i18n="oLoops">Powtórzenia</span></label>
           <select id="o-loops">
             <option value="0" data-i18n="loopsInf">bez końca</option>
@@ -258,21 +281,36 @@
         <label for="o-dur"><span data-i18n="oDur">Długość</span><output id="o-dur-o" for="o-dur"></output></label>
         <input type="range" id="o-dur" min="0.5" max="10" step="0.1">
       </div>
+      <p class="hint top" id="o-dur-sl" hidden></p>
+      <div id="gif-only">
       <div class="field">
         <label for="o-colors"><span data-i18n="oColors">Liczba kolorów</span><output id="o-colors-o" for="o-colors"></output></label>
         <input type="range" id="o-colors" min="2" max="256" step="1">
       </div>
       <label class="check"><input type="checkbox" id="o-dither"><span data-i18n="oDither">Dithering (gładsze przejścia kolorów, większy plik)</span></label>
+      </div>
       <div class="field">
         <label for="o-name" data-i18n="oName">Nazwa pliku</label>
         <input type="text" id="o-name" spellcheck="false" autocomplete="off">
       </div>
-      <button type="button" class="btn primary wide big" id="dl"><svg><use href="#i-download"/></svg><span data-i18n="dlGif">Pobierz GIF</span></button>
+      <button type="button" class="btn primary wide big" id="dl"><svg><use href="#i-download"/></svg><span id="dl-t">Pobierz GIF</span></button>
+      <div class="row2">
+        <button type="button" class="btn" id="copy"><svg><use href="#i-copy"/></svg><span data-i18n="copy">Kopiuj</span></button>
+        <button type="button" class="btn" id="share" hidden><svg><use href="#i-share"/></svg><span data-i18n="share">Udostępnij</span></button>
+      </div>
       <button type="button" class="btn wide" id="pack" hidden style="margin-top:8px"><svg><use href="#i-zip"/></svg><span data-i18n="packGo">Paczka Twitch: 112, 56 i 28 px (ZIP)</span></button>
       <div class="prog" id="prog" hidden>
         <progress id="prog-bar" max="100" value="0"></progress><span id="prog-t" aria-live="polite"></span>
         <button type="button" class="btn small" id="cancel" data-i18n="cancel">Anuluj</button>
       </div>
+      <h3 class="sep" data-i18n="projH">Projekt</h3>
+      <p class="hint top" data-i18n="projHint">Ostatni projekt zapamiętujemy w tej przeglądarce. Możesz też zapisać go do pliku i wczytać później – razem z obrazkami.</p>
+      <div class="row2" style="margin-top:0">
+        <button type="button" class="btn" id="proj-save"><svg><use href="#i-download"/></svg><span data-i18n="projSave">Zapisz projekt</span></button>
+        <button type="button" class="btn" id="proj-load"><svg><use href="#i-upload"/></svg><span data-i18n="projLoad">Wczytaj projekt</span></button>
+      </div>
+      <button type="button" class="btn ghost wide danger-t" id="proj-new" style="margin-top:8px" data-i18n="projNew">Nowy projekt (wyczyść)</button>
+      <input type="file" id="proj-file" accept=".json,application/json" hidden>
     </section>
   </aside>
 </main>

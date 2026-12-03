@@ -13,6 +13,8 @@ import * as Text from './lib/text.js';
 import { PRESETS, presetEffects, randomEffects } from './lib/presets.js';
 import { SAMPLES, drawSample } from './lib/samples.js';
 import { PROFILES, PROFILE_IDS, applyProfile, fitToLimit, profileWarnings } from './lib/profiles.js';
+import * as Video from './lib/video.js';
+import { serializeProject, parseProject, idbSet, idbGet, idbDel } from './lib/project.js';
 import { EN, M } from './i18n.js';
 
 // ============================================================ Język
@@ -172,6 +174,8 @@ export async function decodeFile(file) {
 }
 
 export async function addFiles(files, opts = {}) {
+  const proj = Array.from(files).find(f => /\.json$/i.test(f.name || '') || f.type === 'application/json');
+  if (proj) { await loadProjectFile(proj); return; }
   const list = Array.from(files).filter(f => OK_TYPES.test(f.type) || OK_EXT.test(f.name || ''));
   for (const f of Array.from(files)) if (!list.includes(f)) notice(t('badFile', { name: esc(f.name || '?') }), 'bad');
   if (!list.length) return;
@@ -199,6 +203,7 @@ export async function addFiles(files, opts = {}) {
 
 function sourcesChanged() {
   sendSources();
+  renderImages();
   if (!S.nameEdited) updateName();
 }
 
@@ -678,6 +683,10 @@ function updateSaveInfo() {
   $('o-dims').textContent = t('dims', { w: plan.W, h: plan.H, n: plan.frames });
   $('o-fps').value = o.fps; $('o-fps-o').textContent = t('fpsV', { v: o.fps });
   $('o-dur').value = o.dur; $('o-dur-o').textContent = t('sec', { v: fmtNum(E.loopDuration(S.P)) });
+  const slides = S.P.images.length > 1;
+  $('o-dur-f').hidden = slides;
+  $('o-dur-sl').hidden = !slides;
+  if (slides) $('o-dur-sl').textContent = t('slidesDur', { n: S.P.images.length, per: fmtNum(S.P.slides.per, 2), sec: fmtNum(E.loopDuration(S.P), 2) });
   $('o-colors').value = o.colors; $('o-colors-o').textContent = String(o.colors);
   $('o-dither').checked = !!o.dither;
   $('o-loops').value = String(o.loops);
@@ -685,7 +694,8 @@ function updateSaveInfo() {
 }
 function updateName() {
   const img = S.P.images[0];
-  $('o-name').value = outName(img ? img.name : 'owngif', S.P.effects, S.P.out.format || 'gif', LANG);
+  const f = effFormat();
+  $('o-name').value = outName(img ? img.name : 'owngif', S.P.effects, f === 'png' ? 'zip' : f, LANG);
 }
 $('o-name').addEventListener('input', () => { S.nameEdited = !!$('o-name').value.trim(); });
 $('o-size').addEventListener('change', e => {
@@ -744,7 +754,7 @@ function setBusy(on, label) {
   $('prog').hidden = !on;
   $('dl').disabled = on;
   if (on) { $('prog-bar').value = 0; $('prog-t').textContent = label || ''; }
-  $('fit').disabled = on; $('pack').disabled = on;
+  for (const id of ['fit', 'pack', 'copy', 'share', 'proj-save', 'proj-load', 'proj-new']) $(id).disabled = on;
 }
 export async function runExport(kind, fn) {
   if (S.busy) return;
@@ -774,19 +784,6 @@ export function showResult(blob, name, info) {
   $('res-dl').onclick = () => saveBlob(blob, name);
   $('result-wrap').hidden = false;
 }
-$('dl').onclick = () => runExport('gif', async (token, progress) => {
-  const r = await encodeGif(S.P, { onProgress: progress, token });
-  if (!r) return;
-  const name = fixName($('o-name').value, 'gif');
-  const blob = new Blob([r.bytes], { type: 'image/gif' });
-  saveBlob(blob, name);
-  S.est = { bytes: blob.size, exact: true, key: estKey() };
-  renderWeight();
-  showResult(blob, name, t('resInfo', { w: r.W, h: r.H, n: r.frames, size: formatBytes(blob.size, LANG) }));
-  toast(t('done', { name, size: formatBytes(blob.size, LANG) }));
-  return r;
-});
-
 // ============================================================ Tekst
 const setVal = (id, v) => { const el = $(id); if (document.activeElement !== el && el.value !== String(v)) el.value = v; if (el.type === 'range') syncRange(el); };
 const setSeg = (name, v) => $$('input[name=' + name + ']').forEach(r => { r.checked = r.value === v; });
@@ -966,13 +963,14 @@ let estTimer = null, estToken = null;
 const estKey = () => JSON.stringify([S.P.out, S.P.frame, S.P.bg, S.P.matte, S.P.effects, S.P.text, S.P.slides, S.P.images.map(i => [i.id, i.crop])]);
 function scheduleEstimate() {
   clearTimeout(estTimer);
-  if (!S.P.images.length) return;
+  if (!S.P.images.length || effFormat() !== 'gif') return;
   if (S.est && S.est.key === estKey()) { renderWeight(); return; }
   S.est = null;
   renderWeight();
   estTimer = setTimeout(estimate, 450);
 }
 async function estimate() {
+  if (effFormat() !== 'gif') return;
   if (S.busy) { estTimer = setTimeout(estimate, 800); return; }
   if (S.est && S.est.key === estKey()) return;
   if (estToken && estToken.cancel) estToken.cancel();
@@ -990,6 +988,7 @@ async function estimate() {
   } catch (e) { if (!/cancelled/.test(e.message)) console.warn('estimate', e); }
 }
 function renderWeight() {
+  if (effFormat() !== 'gif') return;
   const pr = PROFILES[S.P.profile] || PROFILES.custom, est = S.est;
   const box = $('weight'), bar = $('weight-bar');
   if (!est) { $('weight-t').textContent = t('weightCalc'); bar.hidden = true; $('weight-h').textContent = ''; box.classList.remove('over'); }
@@ -1078,6 +1077,278 @@ $('pack').onclick = () => runExport('pack', async (token, progress) => {
   return blob;
 });
 
+// ============================================================ Obrazki i pokaz slajdów
+const thumbs = new WeakMap();
+function thumbOf(canvas) {
+  if (!thumbs.has(canvas)) {
+    const k = 128 / Math.max(canvas.width, canvas.height), c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(canvas.width * k)); c.height = Math.max(1, Math.round(canvas.height * k));
+    c.getContext('2d').drawImage(canvas, 0, 0, c.width, c.height);
+    thumbs.set(canvas, c.toDataURL('image/png'));
+  }
+  return thumbs.get(canvas);
+}
+function renderImages() {
+  const ul = $('imgs');
+  ul.innerHTML = S.P.images.map((im, i) =>
+    `<li tabindex="0" data-i="${i}" aria-label="${esc(t('imgN', { i: i + 1, name: im.name }))}"><img src="${thumbOf(S.sources[i])}" alt=""><b aria-hidden="true">${i + 1}</b>` +
+    `<button type="button" data-rm-img="${i}" aria-label="${esc(t('imgRm', { i: i + 1 }))}">${icon('i-x')}</button></li>`).join('') +
+    `<li class="add"><button type="button" id="img-add" aria-label="${esc(t('imgAdd'))}" title="${esc(t('imgAdd'))}">${icon('i-plus')}</button></li>`;
+  const multi = S.P.images.length > 1;
+  $('slides-opts').hidden = !multi;
+  if (multi) syncSlides();
+}
+function syncSlides() {
+  const sl = S.P.slides;
+  setVal('sl-per', sl.per); $('sl-per-o').textContent = t('sec', { v: fmtNum(sl.per, 2) });
+  setVal('sl-tr', sl.trans); $('sl-tr-o').textContent = t('sec', { v: fmtNum(sl.trans, 2) });
+  setSeg('sltrans', sl.transition);
+  $('sl-tr-f').hidden = sl.transition === 'cut';
+}
+function moveImage(from, to, focus) {
+  moveItem(S.P.images, from, to);
+  moveItem(S.sources, from, to);
+  sourcesChanged(); renderImages(); changed();
+  if (focus) { const li = $('imgs').querySelector(`li[data-i="${to}"]`); if (li) li.focus(); }
+}
+function removeImage(i) {
+  S.P.images.splice(i, 1); S.sources.splice(i, 1);
+  sourcesChanged(); renderImages(); showEditor(); changed();
+  const lis = $$('#imgs li[data-i]');
+  if (lis.length) lis[Math.min(i, lis.length - 1)].focus();
+}
+const addInput = Object.assign(document.createElement('input'), { type: 'file', multiple: true, hidden: true, accept: $('file').accept });
+document.body.appendChild(addInput);
+addInput.onchange = e => { addFiles(e.target.files, { append: true }); e.target.value = ''; };
+$('imgs').addEventListener('click', e => {
+  const rm = e.target.closest('[data-rm-img]');
+  if (rm) removeImage(+rm.dataset.rmImg);
+  else if (e.target.closest('#img-add')) addInput.click();
+});
+$('imgs').addEventListener('keydown', e => {
+  const li = e.target.closest('li[data-i]');
+  if (!li || e.target !== li) return;
+  const i = +li.dataset.i, n = S.P.images.length;
+  if ((e.key === 'ArrowLeft' || e.key === 'ArrowUp') && i > 0) { e.preventDefault(); moveImage(i, i - 1, true); }
+  else if ((e.key === 'ArrowRight' || e.key === 'ArrowDown') && i < n - 1) { e.preventDefault(); moveImage(i, i + 1, true); }
+  else if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); removeImage(i); }
+});
+sortable($('imgs'), 'li[data-i]', 'li[data-i]', (from, to) => moveImage(from, to), 'x');
+$('sl-per').addEventListener('input', e => { S.P.slides.per = +e.target.value; changed(); });
+$('sl-tr').addEventListener('input', e => { S.P.slides.trans = +e.target.value; changed(); });
+bindSeg('sltrans', v => { S.P.slides.transition = v; });
+onChange(() => { if (S.P.images.length > 1) syncSlides(); if ($$('#imgs li[data-i]').length !== S.P.images.length) renderImages(); });
+onLang(renderImages);
+
+// ============================================================ Formaty: GIF, MP4, WebM, klatki PNG
+const fmtOk = { gif: true, png: true, mp4: false, webm: false };
+const fmtReady = Promise.all([Video.supports('mp4'), Video.supports('webm')]).then(([mp4, webm]) => {
+  fmtOk.mp4 = mp4; fmtOk.webm = webm;
+  $('fmt-mp4').hidden = !mp4; $('fmt-webm').hidden = !webm;
+  syncFormat();
+}).catch(() => {});
+const fmt = () => S.P.out.format || 'gif';
+const isVideo = f => f === 'mp4' || f === 'webm';
+/** Kolor tła filmu (wideo nie ma przezroczystości): kolor „pod krawędziami” z zakładki Kadr. */
+const videoMatte = () => S.P.matte.color || '#313338';
+function syncFormat() {
+  let f = fmt();
+  const req = f;
+  if (!fmtOk[f]) { f = f === 'mp4' && fmtOk.webm ? 'webm' : 'gif'; }
+  setSeg('fmt', f);
+  $('dl-t').textContent = t('dl_' + f);
+  $('gif-only').hidden = f !== 'gif';
+  for (const id of ['weight', 'warns', 'fit', 'fit-res']) if (f !== 'gif') $(id).hidden = true;
+  if (f === 'gif') { $('weight').hidden = false; $('warns').hidden = false; }
+  $('copy').hidden = f !== 'gif' || typeof ClipboardItem === 'undefined';
+  let note = '';
+  if (req === 'mp4' && !fmtOk.mp4) note = t('fmtNoMp4') + ' ';
+  if (isVideo(f)) {
+    const d = E.loopDuration(S.P), n = Video.videoRepeats(S.P);
+    note += t('fmtVideo', { color: videoMatte(), sec: fmtNum(d * n), n });
+    if (f === 'webm' && !Video.hasWebCodecs()) note += t('fmtRec');
+  } else if (f === 'png') note += t('fmtPngNote');
+  $('fmt-note').textContent = note;
+  $('fmt-note').hidden = !note;
+  if (!S.nameEdited) updateName();
+  else $('o-name').value = fixName($('o-name').value, f === 'png' ? 'zip' : f);
+}
+/** Format w projekcie może być niedostępny w tej przeglądarce – wtedy bierzemy zastępczy. */
+const effFormat = () => { const f = fmt(); return fmtOk[f] ? f : f === 'mp4' && fmtOk.webm ? 'webm' : 'gif'; };
+bindSeg('fmt', v => { S.P.out.format = v; });
+onChange(syncFormat);
+onLang(syncFormat);
+
+function frameRenderer() {
+  const r = new Renderer((w, h) => { const x = document.createElement('canvas'); x.width = w; x.height = h; return x; });
+  r.drawTexts = Text.drawTexts;
+  return r;
+}
+async function exportVideo(kind, token, progress) {
+  await Text.loadFonts(document.fonts);
+  const r = frameRenderer();
+  const blob = await Video.encodeVideo(kind, S.P, (ctx, st) => r.render(ctx, st, S.sources, 1), {
+    onProgress: progress, cancelled: () => token.cancelled, matte: videoMatte()
+  });
+  const L0 = E.layout(S.P), dims = Video.evenSize(L0.W, L0.H);
+  return { blob, info: t('videoInfo', { w: dims.W, h: dims.H, sec: fmtNum(E.loopDuration(S.P) * Video.videoRepeats(S.P)), size: formatBytes(blob.size, LANG) }) };
+}
+async function exportPngZip(token, progress) {
+  await Text.loadFonts(document.fonts);
+  const JSZip = await loadJSZip(), zip = new JSZip(), r = frameRenderer();
+  const L0 = E.layout(S.P), n = E.frameCount(S.P), c = document.createElement('canvas');
+  c.width = L0.W; c.height = L0.H;
+  const ctx = c.getContext('2d'), base = fixName($('o-name').value, 'zip').replace(/\.zip$/, ''), w = String(n).length;
+  for (let i = 0; i < n; i++) {
+    if (token.cancelled) throw new Error('cancelled');
+    r.render(ctx, E.frameState(S.P, i / n, L0), S.sources, 1);
+    const png = await new Promise(res => c.toBlob(res, 'image/png'));
+    zip.file(base + '-' + String(i + 1).padStart(Math.max(3, w), '0') + '.png', png);
+    progress((i + 1) / n * 0.9);
+  }
+  const blob = await zip.generateAsync({ type: 'blob', compression: 'STORE' }, m => progress(0.9 + m.percent / 1000));
+  return { blob: new Blob([blob], { type: 'application/zip' }), info: t('resInfo', { w: L0.W, h: L0.H, n, size: formatBytes(blob.size, LANG) }) };
+}
+
+/** Ostatni gotowy plik (do „Udostępnij” i „Kopiuj” bez ponownego kodowania). */
+S.last = null;
+const lastKey = f => estKey() + '|' + f;
+async function produce(f, token, progress) {
+  const name = fixName($('o-name').value, f === 'png' ? 'zip' : f);
+  if (S.last && S.last.key === lastKey(f)) return Object.assign({}, S.last, { name });
+  let out;
+  if (f === 'gif') {
+    const r = await encodeGif(S.P, { onProgress: progress, token });
+    const blob = new Blob([r.bytes], { type: 'image/gif' });
+    S.est = { bytes: blob.size, exact: true, key: estKey() };
+    renderWeight();
+    out = { blob, info: t('resInfo', { w: r.W, h: r.H, n: r.frames, size: formatBytes(blob.size, LANG) }) };
+  } else if (f === 'png') out = await exportPngZip(token, progress);
+  else out = await exportVideo(f, token, progress);
+  S.last = { key: lastKey(f), blob: out.blob, info: out.info, name };
+  return S.last;
+}
+$('dl').onclick = () => runExport('dl', async (token, progress) => {
+  const f = effFormat(), r = await produce(f, token, progress);
+  saveBlob(r.blob, r.name);
+  if (f !== 'png') showResult(r.blob, r.name, r.info);
+  else { $('result-wrap').hidden = false; $('result').innerHTML = `<div class="rs"><p><b>${esc(r.name)}</b></p><p>${r.info}</p></div>`; }
+  toast(t('done', { name: r.name, size: formatBytes(r.blob.size, LANG) }));
+  return r;
+});
+$('copy').onclick = () => runExport('copy', async (token, progress) => {
+  const r = await produce('gif', token, progress);
+  try {
+    if (ClipboardItem.supports && !ClipboardItem.supports('image/gif')) throw new Error('unsupported');
+    await navigator.clipboard.write([new ClipboardItem({ 'image/gif': r.blob })]);
+    toast(t('copied'));
+  } catch (e) { notice(esc(t('copyNo')), 'info', 'copy'); }
+  return r;
+});
+const canShareFiles = (() => {
+  try { return !!(navigator.canShare && navigator.canShare({ files: [new File([new Uint8Array(8)], 'a.gif', { type: 'image/gif' })] })); } catch (e) { return false; }
+})();
+$('share').hidden = !canShareFiles;
+$('share').onclick = async () => {
+  const f = effFormat();
+  if (!(S.last && S.last.key === lastKey(f))) {
+    // przygotowanie pliku trwa – przeglądarka wymaga potem ponownego kliknięcia
+    const r = await runExport('share', (token, progress) => produce(f, token, progress));
+    if (r) toast(t('shareAgain'));
+    return;
+  }
+  const r = S.last, name = fixName($('o-name').value, f === 'png' ? 'zip' : f);
+  try { await navigator.share({ files: [new File([r.blob], name, { type: r.blob.type })], title: name }); }
+  catch (e) { if (e.name !== 'AbortError') { saveBlob(r.blob, name); toast(t('shareFail')); } }
+};
+
+// ============================================================ Projekty: plik .owngif.json i ostatni projekt w IndexedDB
+function hasAlpha(canvas) {
+  const d = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
+  for (let i = 3; i < d.length; i += 4) if (d[i] < 255) return true;
+  return false;
+}
+const imageData = () => S.sources.map((c, i) => ({ id: S.P.images[i].id, data: hasAlpha(c) ? c.toDataURL('image/png') : c.toDataURL('image/jpeg', 0.92) }));
+/** Projekt + obrazki (data URL) → stan aplikacji. */
+async function loadProject(P, images) {
+  const sources = await Promise.all(images.map(async url => {
+    const img = await loadImgEl(url), c = document.createElement('canvas');
+    c.width = img.naturalWidth; c.height = img.naturalHeight;
+    c.getContext('2d').drawImage(img, 0, 0);
+    return c;
+  }));
+  P.images.forEach((im, i) => { im.w = sources[i].width; im.h = sources[i].height; });
+  S.P = P; S.sources = sources; S.nameEdited = false; S.est = null; S.last = null;
+  open.clear();
+  sourcesChanged(); renderLayers(); renderImages(); renderProfiles(); showEditor(); changed();
+}
+async function loadProjectFile(file) {
+  try {
+    const { P, images } = parseProject(await file.text());
+    await loadProject(P, images);
+    toast(t('projLoaded'));
+  } catch (e) {
+    console.warn('project', e);
+    notice(esc(t(e.code === 'too-new' ? 'projTooNew' : 'projBad')), 'bad', 'project');
+  }
+}
+export { loadProjectFile };
+$('proj-save').onclick = () => {
+  if (!S.P.images.length) return;
+  const name = fixName($('o-name').value, 'gif').replace(/\.gif$/, '') + '.owngif.json';
+  saveBlob(new Blob([serializeProject(S.P, imageData())], { type: 'application/json' }), name);
+  toast(t('projSaved', { name }));
+};
+$('proj-load').onclick = () => $('proj-file').click();
+$('proj-file').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) loadProjectFile(f); };
+export function newProject() {
+  S.P = E.defaultProject(); S.sources = []; S.nameEdited = false; S.est = null; S.last = null;
+  open.clear();
+  autosaveOff = true;
+  clearTimeout(autosaveTimer);
+  idbDel('last').catch(() => {}).finally(() => { autosaveOff = false; });
+  sourcesChanged(); renderLayers(); renderImages(); renderProfiles(); showEditor(); changed();
+  $('result-wrap').hidden = true;
+  $('notices').innerHTML = '';
+  $('pick').focus();
+}
+$('proj-new').onclick = () => { if (confirm(t('projNewAsk'))) newProject(); };
+
+// autozapis: ustawienia po każdej zmianie (z opóźnieniem), obrazki jako Bloby – kodowane raz na obrazek
+const blobCache = new WeakMap();
+const blobOf = c => {
+  if (!blobCache.has(c)) blobCache.set(c, new Promise(res => c.toBlob(res, hasAlpha(c) ? 'image/png' : 'image/jpeg', 0.92)));
+  return blobCache.get(c);
+};
+let autosaveTimer = null, autosaveOff = false, restoring = false;
+function scheduleAutosave() {
+  if (restoring || autosaveOff || typeof indexedDB === 'undefined') return;
+  clearTimeout(autosaveTimer);
+  autosaveTimer = setTimeout(async () => {
+    if (!S.P.images.length) return;
+    try {
+      const P = snapshot(S.P), blobs = await Promise.all(S.sources.map(blobOf));
+      await idbSet('last', { v: 1, P, images: P.images.map((im, i) => ({ id: im.id, blob: blobs[i] })) });
+    } catch (e) { console.warn('autosave', e); }
+  }, 1200);
+}
+onChange(scheduleAutosave);
+const blobToDataURL = b => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(b); });
+async function restoreLast() {
+  if (typeof indexedDB === 'undefined' || S.P.images.length) return;
+  try {
+    const rec = await idbGet('last');
+    if (!rec || !rec.P || !Array.isArray(rec.images) || !rec.images.length || S.P.images.length) return;
+    const images = await Promise.all(rec.images.map(i => blobToDataURL(i.blob)));
+    const { P, images: urls } = parseProject(serializeProject(rec.P, rec.images.map((i, k) => ({ id: i.id, data: images[k] }))));
+    restoring = true;
+    await loadProject(P, urls);
+    restoring = false;
+    notice(esc(t('projRestored')) + ` <button type="button" class="btn small" id="start-over">${esc(t('projStartOver'))}</button>`, 'info', 'restored');
+  } catch (e) { restoring = false; console.warn('restore', e); }
+}
+$('notices').addEventListener('click', e => { if (e.target.closest('#start-over')) newProject(); });
+
 // ============================================================ Tłumaczenie strony
 const PL = { text: new Map(), al: new Map(), title: new Map(), ph: new Map() };
 function captureLang() {
@@ -1124,6 +1395,9 @@ captureLang();
 applyLang();
 showEditor();
 setPlaying(S.playing);
+renderImages();
+syncFormat();
+restoreLast();
 
 // Dostęp dla testów w przeglądarce (tools/smoke.mjs) i dla kolejnych modułów.
-window.OwnGIF = { S, E, t, addFiles, changed, encodeGif, renderLayers, addEffect, applyPreset, lang: () => LANG };
+window.OwnGIF = { S, E, t, addFiles, changed, encodeGif, renderLayers, addEffect, applyPreset, renderImages, loadProjectFile, newProject, fmtOk, fmtReady, lang: () => LANG };

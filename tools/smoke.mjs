@@ -195,6 +195,88 @@ try {
   const a = await page.textContent('#fc'); await page.waitForTimeout(250);
   ok(a === await page.textContent('#fc'), 'spacja: pauza');
 
+  console.log('Pokaz slajdów, wideo, projekt, EXIF');
+  const p5 = await newPage({ viewport: { width: 1280, height: 900 } });
+  await p5.goto(url + '?lang=pl');
+  // zdjęcie „z telefonu”: JPEG 200 × 100 z EXIF orientacją 6 → po wczytaniu 100 × 200
+  const jpegB64 = await p5.evaluate(() => {
+    const c = document.createElement('canvas'); c.width = 200; c.height = 100;
+    const x = c.getContext('2d'); x.fillStyle = '#2a7'; x.fillRect(0, 0, 200, 100); x.fillStyle = '#e24'; x.fillRect(0, 0, 60, 100);
+    return c.toDataURL('image/jpeg', 0.9).split(',')[1];
+  });
+  const fJpeg = join(FIX, 'zdjęcie-telefon.jpg');
+  await writeFile(fJpeg, H.withExifOrientation(Buffer.from(jpegB64, 'base64'), 6));
+  const fPhoto = join(FIX, 'krajobraz.png');
+  await writeFile(fPhoto, H.encodePng(H.photo(240, 160)));
+  await p5.setInputFiles('#file', [fJpeg, fSmiley, fPhoto]);
+  await p5.waitForSelector('#stage:not([hidden])');
+  const imgs = await p5.evaluate(() => window.OwnGIF.S.P.images.map(i => [i.w, i.h]));
+  ok(imgs.length === 3, 'trzy obrazki naraz → pokaz slajdów');
+  ok(imgs[0][0] === 100 && imgs[0][1] === 200, 'EXIF: zdjęcie obrócone (' + imgs[0].join(' × ') + ')');
+  ok(await p5.locator('#imgs li[data-i]').count() === 3 && await p5.locator('#slides-opts').isVisible(), 'pasek obrazków i ustawienia slajdów');
+  await p5.locator('#imgs li[data-i="0"]').focus();
+  await p5.keyboard.press('ArrowRight');
+  ok((await p5.evaluate(() => window.OwnGIF.S.P.images.map(i => i.name)))[1] === 'zdjęcie-telefon.jpg', 'kolejność slajdów strzałką');
+  await p5.click('#sl-trans input[value="slide"]', { force: true });
+  await p5.locator('#sl-per').fill('1');
+  ok(await p5.evaluate(() => window.OwnGIF.E.loopDuration(window.OwnGIF.S.P)) === 3, 'pętla = 3 slajdy × 1 s');
+  await p5.click('#tab-save');
+  ok(await p5.locator('#o-dur-sl').isVisible() && !(await p5.locator('#o-dur-f').isVisible()), 'długość pokazu z czasu na slajd');
+  const sgif = H.parseGif((await download(p5, '#dl')).bytes);
+  ok(sgif.frames === 60, 'GIF pokazu: 60 klatek (3 s × 20 fps)');
+  if (SHOTS) await p5.screenshot({ path: join(SHOTS, 'slides.png') });
+
+  // formaty
+  await p5.evaluate(() => window.OwnGIF.fmtReady);
+  const fo = await p5.evaluate(() => window.OwnGIF.fmtOk);
+  ok(await p5.locator('#fmt-mp4').isVisible() === fo.mp4, 'MP4 ' + (fo.mp4 ? 'dostępne' : 'ukryte – brak WebCodecs/H.264'));
+  if (fo.mp4) {
+    await p5.click('#fmt input[value="mp4"]', { force: true });
+    ok(await p5.inputValue('#o-name') === 'krajobraz-podskok.mp4' || /\.mp4$/.test(await p5.inputValue('#o-name')), 'nazwa .mp4');
+    const mp4 = await download(p5, '#dl');
+    ok(mp4.bytes.subarray(4, 8).toString() === 'ftyp' && mp4.bytes.length > 1000, 'MP4: nagłówek ftyp (' + mp4.bytes.length + ' B)');
+    ok(await p5.locator('#result video').count() === 1, 'wynik MP4 w podglądzie');
+    await writeFile(join(FIX, mp4.name), mp4.bytes);
+  }
+  if (fo.webm) {
+    await p5.click('#fmt input[value="webm"]', { force: true });
+    const webm = await download(p5, '#dl');
+    ok(webm.bytes[0] === 0x1a && webm.bytes[1] === 0x45 && webm.bytes[2] === 0xdf && webm.bytes[3] === 0xa3, 'WebM: nagłówek EBML (' + webm.bytes.length + ' B)');
+    await writeFile(join(FIX, webm.name), webm.bytes);
+  }
+  await p5.click('#fmt input[value="png"]', { force: true });
+  ok(await p5.locator('#gif-only').isHidden(), 'ustawienia GIF ukryte dla innych formatów');
+  const pz = await download(p5, '#dl');
+  const pzip = await JSZip.loadAsync(pz.bytes), pnames = Object.keys(pzip.files);
+  const p0 = await pzip.file(pnames.sort()[0]).async('uint8array');
+  ok(/\.zip$/.test(pz.name) && pnames.length === 60 && p0[1] === 0x50 && p0[2] === 0x4e, 'klatki PNG w ZIP: ' + pnames.length + ' plików');
+  await p5.click('#fmt input[value="gif"]', { force: true });
+
+  // projekt: zapis → nowy → wczytanie
+  const proj = await download(p5, '#proj-save');
+  ok(/\.owngif\.json$/.test(proj.name), 'plik projektu: ' + proj.name);
+  const pj = JSON.parse(proj.bytes.toString('utf8'));
+  ok(pj.app === 'OwnGIF' && pj.images.length === 3 && pj.project.slides.transition === 'slide', 'projekt zawiera ustawienia i 3 obrazki');
+  await writeFile(join(FIX, proj.name), proj.bytes);
+  p5.once('dialog', d => d.accept());
+  await p5.click('#proj-new');
+  ok(await p5.locator('#drop').isVisible(), 'nowy projekt: powrót do pustego stanu');
+  await p5.click('#tab-save').catch(() => {});
+  await p5.setInputFiles('#file', join(FIX, proj.name));
+  await p5.waitForSelector('#stage:not([hidden])');
+  const back = await p5.evaluate(() => ({ n: window.OwnGIF.S.P.images.length, tr: window.OwnGIF.S.P.slides.transition, per: window.OwnGIF.S.P.slides.per }));
+  ok(back.n === 3 && back.tr === 'slide' && back.per === 1, 'projekt wczytany z pliku');
+  // ostatni projekt z IndexedDB po odświeżeniu
+  await p5.evaluate(() => { window.OwnGIF.S.P.slides.per = 1.2; window.OwnGIF.changed(); });
+  await p5.waitForTimeout(2500);
+  await p5.reload();
+  await p5.waitForSelector('#stage:not([hidden])', { timeout: 15000 });
+  const rest = await p5.evaluate(() => ({ n: window.OwnGIF.S.P.images.length, per: window.OwnGIF.S.P.slides.per }));
+  ok(rest.n === 3 && rest.per === 1.2, 'po odświeżeniu: przywrócony ostatni projekt');
+  ok((await p5.textContent('#notices')).includes('Przywróciliśmy'), 'informacja o przywróceniu');
+  await p5.click('#start-over');
+  ok(await p5.locator('#drop').isVisible(), '„Zacznij od nowa”');
+
   console.log('EN');
   const en = await newPage({ viewport: { width: 1280, height: 900 } });
   await en.goto(url + '?lang=en');

@@ -231,7 +231,10 @@ input[type=range]:focus-visible{outline:3px solid var(--brand);outline-offset:2p
 .imgs li.drop-before{box-shadow:-4px 0 0 var(--brand)}
 .imgs li.drop-after{box-shadow:4px 0 0 var(--brand)}
 .imgs li:focus-visible{outline:3px solid var(--brand);outline-offset:2px}
-.imgs .add{display:grid;place-items:center;cursor:pointer;border-style:dashed;color:var(--muted)}
+.imgs .add{border-style:dashed;cursor:default}
+.imgs li.add button{position:static;width:100%;height:100%;border-radius:0;background:none;color:var(--muted)}
+.imgs li.add button:hover{color:var(--brand)}
+.imgs li.add button svg{width:22px;height:22px}
 
 #matte-box.muted .seg,#matte-box.muted .row{opacity:.55}
 
