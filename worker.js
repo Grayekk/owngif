@@ -16,18 +16,10 @@ const hasFonts = !!(self.fonts && typeof FontFace !== 'undefined');
 let sources = [];
 const cancelled = new Set();
 const streams = new Map();
-let renderer = null, canvas = null, ctx = null, fontsReady = null;
+let renderer = null, canvas = null, ctx = null;
 
 function loadFonts() {
-  if (!hasFonts) return Promise.resolve(false);
-  if (!fontsReady) {
-    fontsReady = Promise.all(Text.FONT_FILES.map(f => {
-      const face = new FontFace(f.family, 'url(' + new URL('./' + f.file, import.meta.url).href + ')', f.descriptors || {});
-      self.fonts.add(face);
-      return face.load();
-    })).then(() => true, () => false);
-  }
-  return fontsReady;
+  return hasFonts ? Text.loadFonts(self.fonts) : Promise.resolve(false);
 }
 
 function getRenderer() {

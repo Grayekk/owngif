@@ -34,6 +34,8 @@
   <symbol id="i-plane" viewBox="0 0 24 24"><path d="M10 14 3 11l1.5-1.5 7 1 4-4.5a2 2 0 0 1 3 3L14 13l1 7-1.5 1.5-3-7"/></symbol>
   <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 5 5 9-10"/></symbol>
   <symbol id="i-dice" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/><circle cx="9" cy="9" r="1.2" fill="currentColor"/><circle cx="15" cy="15" r="1.2" fill="currentColor"/><circle cx="15" cy="9" r="1.2" fill="currentColor"/><circle cx="9" cy="15" r="1.2" fill="currentColor"/></symbol>
+  <symbol id="i-text" viewBox="0 0 24 24"><path d="M5 6V4h14v2M12 4v16M9 20h6"/></symbol>
+  <symbol id="i-crop" viewBox="0 0 24 24"><path d="M6 2v14a2 2 0 0 0 2 2h14M2 6h14a2 2 0 0 1 2 2v14"/></symbol>
   <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/></symbol>
 </svg>
 
@@ -112,6 +114,8 @@
   <aside class="card panel" id="panel" aria-label="Ustawienia" data-i18n-al="panelLabel" hidden>
     <div class="ptabs" role="tablist" id="ptabs" aria-label="Ustawienia" data-i18n-al="panelLabel">
       <button type="button" role="tab" id="tab-fx" aria-controls="p-fx" aria-selected="true" data-tab="fx"><svg aria-hidden="true"><use href="#i-fx"/></svg><span data-i18n="tabFx">Efekty</span></button>
+      <button type="button" role="tab" id="tab-text" aria-controls="p-text" aria-selected="false" data-tab="text" tabindex="-1"><svg aria-hidden="true"><use href="#i-text"/></svg><span data-i18n="tabText">Tekst</span></button>
+      <button type="button" role="tab" id="tab-frame" aria-controls="p-frame" aria-selected="false" data-tab="frame" tabindex="-1"><svg aria-hidden="true"><use href="#i-crop"/></svg><span data-i18n="tabFrame">Kadr i tło</span></button>
       <button type="button" role="tab" id="tab-save" aria-controls="p-save" aria-selected="false" data-tab="save" tabindex="-1"><svg aria-hidden="true"><use href="#i-save"/></svg><span data-i18n="tabSave">Zapis</span></button>
     </div>
 
@@ -126,6 +130,96 @@
       </div>
       <ul class="layers" id="layers" aria-label="Aktywne efekty" data-i18n-al="layersL" data-empty="Brak efektów – dodaj efekt albo wybierz zestaw."></ul>
       <p class="hint" data-i18n="layersHint">Efekty działają jak warstwy: górny działa na wszystko pod nim. Kolejność zmienisz przeciągając albo strzałkami.</p>
+    </section>
+
+    <section class="pbody" role="tabpanel" id="p-text" aria-labelledby="tab-text" hidden>
+      <div class="field">
+        <label for="tx-top" data-i18n="txTop">Napis u góry</label>
+        <input type="text" id="tx-top" maxlength="120" autocomplete="off" placeholder="np. KIEDY KAWA ZADZIAŁA" data-i18n-ph="txTopPh">
+      </div>
+      <div class="field">
+        <label for="tx-bottom" data-i18n="txBottom">Napis na dole</label>
+        <input type="text" id="tx-bottom" maxlength="120" autocomplete="off" placeholder="np. ZAŻÓŁĆ GĘŚLĄ JAŹŃ" data-i18n-ph="txBottomPh">
+      </div>
+      <div class="field">
+        <label for="tx-free" data-i18n="txFree">Napis w dowolnym miejscu</label>
+        <textarea id="tx-free" maxlength="200" rows="2" autocomplete="off"></textarea>
+      </div>
+      <div class="fields2" id="tx-pos">
+        <div class="field"><label for="tx-fx"><span data-i18n="txX">Poziomo</span><output id="tx-fx-o" for="tx-fx"></output></label><input type="range" id="tx-fx" min="0" max="100" step="1"></div>
+        <div class="field"><label for="tx-fy"><span data-i18n="txY">Pionowo</span><output id="tx-fy-o" for="tx-fy"></output></label><input type="range" id="tx-fy" min="0" max="100" step="1"></div>
+      </div>
+      <fieldset class="seg" id="tx-font">
+        <legend data-i18n="txFont">Czcionka</legend>
+        <label><input type="radio" name="txfont" value="anton"><span style="font-family:'OwnGIF Anton',Impact,sans-serif;font-weight:400;font-size:16px">Anton</span></label>
+        <label><input type="radio" name="txfont" value="bebas"><span style="font-family:'OwnGIF Bebas',Impact,sans-serif;font-weight:400;font-size:17px">Bebas Neue</span></label>
+        <label><input type="radio" name="txfont" value="inter"><span style="font-family:'OwnGIF Inter',system-ui,sans-serif;font-weight:800">Inter</span></label>
+      </fieldset>
+      <div class="field"><label for="tx-size"><span data-i18n="txSize">Rozmiar</span><output id="tx-size-o" for="tx-size"></output></label><input type="range" id="tx-size" min="6" max="40" step="1"></div>
+      <div class="row" style="margin-bottom:14px">
+        <label class="row" for="tx-color"><input type="color" id="tx-color"><span data-i18n="txColor">Kolor</span></label>
+        <label class="row" for="tx-stroke"><input type="color" id="tx-stroke"><span data-i18n="txStroke">Obrys</span></label>
+      </div>
+      <div class="field"><label for="tx-strokew"><span data-i18n="txStrokeW">Grubość obrysu</span><output id="tx-strokew-o" for="tx-strokew"></output></label><input type="range" id="tx-strokew" min="0" max="30" step="1"></div>
+      <label class="check"><input type="checkbox" id="tx-upper"><span data-i18n="txUpper">WIELKIE LITERY (jak w memach)</span></label>
+      <div class="field">
+        <label for="tx-anim" data-i18n="txAnim">Animacja napisu</label>
+        <select id="tx-anim">
+          <option value="none" data-i18n="taNone">bez animacji</option>
+          <option value="same" data-i18n="taSame">jak obrazek (te same efekty)</option>
+          <option value="pulse" data-i18n="taPulse">pulsowanie</option>
+          <option value="shake" data-i18n="taShake">drżenie</option>
+          <option value="bounce" data-i18n="taBounce">podskakiwanie</option>
+          <option value="appear" data-i18n="taAppear">pojawianie się</option>
+        </select>
+      </div>
+      <p class="hint" data-i18n="txHint">Czcionki z polskimi znakami są wbudowane w aplikację (licencja SIL OFL), więc napis wygląda tak samo na każdym urządzeniu.</p>
+    </section>
+
+    <section class="pbody" role="tabpanel" id="p-frame" aria-labelledby="tab-frame" hidden>
+      <fieldset class="seg" id="fr-aspect">
+        <legend data-i18n="frAspect">Proporcje kadru</legend>
+        <label><input type="radio" name="fraspect" value="auto"><span data-i18n="frAuto">jak obrazek</span></label>
+        <label><input type="radio" name="fraspect" value="1:1"><span>1:1</span></label>
+        <label><input type="radio" name="fraspect" value="4:3"><span>4:3</span></label>
+        <label><input type="radio" name="fraspect" value="16:9"><span>16:9</span></label>
+        <label><input type="radio" name="fraspect" value="9:16"><span>9:16</span></label>
+      </fieldset>
+      <fieldset class="seg" id="fr-fit">
+        <legend data-i18n="frFit">Dopasowanie</legend>
+        <label><input type="radio" name="frfit" value="contain"><span data-i18n="frContain">zmieść cały obrazek</span></label>
+        <label><input type="radio" name="frfit" value="cover"><span data-i18n="frCover">wypełnij kadr</span></label>
+      </fieldset>
+      <div class="row" style="margin-bottom:12px">
+        <button type="button" class="btn" id="crop-open"><svg><use href="#i-crop"/></svg><span data-i18n="cropOpen">Przytnij obrazek…</span></button>
+        <button type="button" class="btn ghost small" id="crop-reset" hidden data-i18n="cropReset">Cofnij przycięcie</button>
+      </div>
+      <label class="check"><input type="checkbox" id="fr-circle"><span data-i18n="frCircle">Maska koła (emotki, awatary)</span></label>
+      <div class="field"><label for="fr-pad"><span data-i18n="frPad">Margines wewnętrzny</span><output id="fr-pad-o" for="fr-pad"></output></label><input type="range" id="fr-pad" min="0" max="30" step="1"></div>
+      <label class="check"><input type="checkbox" id="fr-autofit" aria-describedby="fr-fit-info"><span data-i18n="frAutoFit">Zmieść ruch w kadrze (obrót i podskok nie wyjdą poza krawędź)</span></label>
+      <p class="hint" id="fr-fit-info" aria-live="polite"></p>
+
+      <h3 class="sep" data-i18n="bgH">Tło</h3>
+      <fieldset class="seg" id="bg-type">
+        <legend class="sr-only" data-i18n="bgH">Tło</legend>
+        <label><input type="radio" name="bgtype" value="transparent"><span data-i18n="bgTransparent">przezroczyste</span></label>
+        <label><input type="radio" name="bgtype" value="color"><span data-i18n="bgColor">kolor</span></label>
+        <label><input type="radio" name="bgtype" value="blur"><span data-i18n="bgBlur">rozmyty obrazek</span></label>
+      </fieldset>
+      <div class="row" id="bg-color-row" style="margin-bottom:14px"><label class="row" for="bg-color"><input type="color" id="bg-color"><span data-i18n="bgColorPick">Kolor tła</span></label></div>
+
+      <div id="matte-box">
+        <h3 class="sep" data-i18n="matteH">Kolor tła pod krawędziami</h3>
+        <p class="hint top" id="matte-hint" data-i18n="matteHint">GIF ma tylko pełną albo zerową przezroczystość, więc miękkie krawędzie PNG mieszamy z kolorem tła, na którym GIF będzie wyświetlany – wybierz motyw czatu, a nie będzie jasnej ani ciemnej obwódki.</p>
+        <fieldset class="seg" id="matte">
+          <legend class="sr-only" data-i18n="matteH">Kolor tła pod krawędziami</legend>
+          <label><input type="radio" name="matte" value="dark"><span><i class="sw" style="background:#313338"></i><span data-i18n="matteDark">ciemny Discord</span></span></label>
+          <label><input type="radio" name="matte" value="light"><span><i class="sw" style="background:#ffffff"></i><span data-i18n="matteLight">jasny Discord</span></span></label>
+          <label><input type="radio" name="matte" value="twitch"><span><i class="sw" style="background:#18181b"></i><span data-i18n="matteTwitch">ciemny Twitch</span></span></label>
+          <label><input type="radio" name="matte" value="custom"><span data-i18n="matteCustom">własny</span></label>
+        </fieldset>
+        <div class="row" id="matte-color-row"><label class="row" for="matte-color"><input type="color" id="matte-color"><span data-i18n="matteColor">Własny kolor</span></label></div>
+      </div>
     </section>
 
     <section class="pbody" role="tabpanel" id="p-save" aria-labelledby="tab-save" hidden>
@@ -184,6 +278,23 @@
     <span><span data-i18n="footBy">Zrobione przez</span> <a href="https://grayekk.github.io/">Grayekk</a></span>
   </div>
 </footer>
+
+<dialog id="crop-dlg" class="dlg" aria-labelledby="crop-h">
+  <div class="dlg-h"><h2 id="crop-h" data-i18n="cropH">Przytnij obrazek</h2><button type="button" class="icon-btn" data-close aria-label="Zamknij" data-i18n-al="close"><svg><use href="#i-x"/></svg></button></div>
+  <div class="dlg-b">
+    <div class="row" id="crop-pick" hidden><button type="button" class="icon-btn small" id="crop-prev" aria-label="Poprzedni obrazek" data-i18n-al="prevImg"><svg><use href="#i-prev"/></svg></button><span id="crop-which" aria-live="polite"></span><button type="button" class="icon-btn small" id="crop-next" aria-label="Następny obrazek" data-i18n-al="nextImg"><svg><use href="#i-next"/></svg></button></div>
+    <div class="crop-wrap" id="crop-wrap">
+      <canvas id="crop-c"></canvas>
+      <div class="crop-box" id="crop-box" tabindex="0" role="slider" aria-label="Obszar przycięcia – strzałki: przesuń, Shift+strzałki: zmień rozmiar" data-i18n-al="cropBoxL"><i data-h="nw"></i><i data-h="ne"></i><i data-h="sw"></i><i data-h="se"></i></div>
+    </div>
+    <p class="hint" id="crop-info" data-i18n="cropHint">Przeciągnij ramkę albo jej narożniki. Z klawiatury: strzałki przesuwają, Shift + strzałki zmieniają rozmiar.</p>
+    <div class="dlg-act">
+      <button type="button" class="btn ghost" id="crop-full" data-i18n="cropFull">Cały obrazek</button>
+      <button type="button" class="btn" data-close data-i18n="cancel">Anuluj</button>
+      <button type="button" class="btn primary" id="crop-ok" data-i18n="cropOk">Przytnij</button>
+    </div>
+  </div>
+</dialog>
 
 <div class="drop-overlay" id="drop-overlay" aria-hidden="true" hidden><div><svg><use href="#i-upload"/></svg><p data-i18n="dropOver">Upuść, żeby dodać obrazek</p></div></div>
 <div id="toast" role="status" aria-live="polite"></div>

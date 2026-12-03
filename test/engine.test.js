@@ -196,3 +196,66 @@ test('czasy klatek GIF: sumują się do długości pętli bez dryfu', () => {
     assert.ok(d.every(x => x >= 2));
   }
 });
+
+test('napisy: górny i dolny jak w memach, wielkie litery z polskimi znakami, dowolne położenie', () => {
+  const p = E.defaultProject();
+  p.images = [{ id: 'a', name: 'a.png', w: 100, h: 100, crop: null }];
+  assert.equal(E.hasText(p), false);
+  p.text.top = 'zażółć gęślą jaźń'; p.text.bottom = 'dół'; p.text.free = 'tu'; p.text.fx = 25; p.text.fy = 75;
+  const L = E.layout(p), items = E.textItems(p, 0.3, L);
+  assert.equal(items.length, 3);
+  assert.equal(items[0].str, 'ZAŻÓŁĆ GĘŚLĄ JAŹŃ');
+  assert.equal(items[0].anchor, 'top'); assert.ok(items[0].y < 10);
+  assert.equal(items[1].anchor, 'bottom'); assert.ok(items[1].y > 118);
+  assert.deepEqual([items[2].x, items[2].y], [32, 96]);
+  assert.ok(items[0].lw > 0 && items[0].family === 'OwnGIF Anton');
+  p.text.upper = false;
+  assert.equal(E.textItems(p, 0, L)[1].str, 'dół');
+});
+
+test('animacja napisu „pojawianie się” jest bezszwowa, „jak obrazek” używa efektów obrazka', () => {
+  const p = E.defaultProject();
+  p.images = [{ id: 'a', name: 'a.png', w: 100, h: 100, crop: null }];
+  p.text.top = 'HEJ';
+  p.text.anim = 'appear';
+  const L = E.layout(p);
+  assert.equal(E.textItems(p, 0, L)[0].alpha, 0);
+  assert.equal(E.textItems(p, 1, L)[0].alpha, 0);
+  assert.equal(E.textItems(p, 0.5, L)[0].alpha, 1);
+  p.text.anim = 'same';
+  p.effects = [E.makeEffect('rotate', { n: 1 }, 1)];
+  const m = E.textItems(p, 0.25, L)[0].m;
+  assert.ok(Math.abs(Math.atan2(m[1], m[0]) - Math.PI / 2) < 1e-9, 'napis obraca się razem z obrazkiem');
+  for (const anim of E.TEXT_ANIMS) {
+    p.text.anim = anim;
+    const a = E.textItems(p, 0, L)[0], b = E.textItems(p, 1, L)[0];
+    assert.ok(a.m.every((v, i) => Math.abs(v - b.m[i]) < 1e-6) && Math.abs(a.alpha - b.alpha) < 1e-9, anim);
+  }
+});
+
+test('kadr: wypełnienie (cover) przycina do proporcji, margines zmniejsza obrazek, maska koła trafia do klatki', () => {
+  const p = E.defaultProject();
+  p.images = [{ id: 'a', name: 'a.png', w: 400, h: 200, crop: null }];
+  p.frame.pad = 0; p.frame.fit = 'cover';
+  let L = E.layout(p);
+  assert.deepEqual(L.boxes[0].crop, { x: 100, y: 0, w: 200, h: 200 });
+  assert.equal(Math.round(L.boxes[0].w), 128);
+  p.frame.fit = 'contain'; p.frame.pad = 10;
+  L = E.layout(p);
+  assert.equal(Math.round(L.boxes[0].w), Math.round(128 * 0.8));
+  p.frame.circle = true;
+  assert.equal(E.frameState(p, 0, L).circle, true);
+  p.images[0].crop = { x: 0.5, y: 0, w: 0.5, h: 1 };
+  assert.deepEqual(E.cropPx(p.images[0], p), { x: 200, y: 0, w: 200, h: 200 });
+});
+
+test('tło rozmyte i kolorowe: klatka bez przezroczystych pikseli', () => {
+  const src = smiley(40);
+  for (const bg of [{ type: 'blur' }, { type: 'color', color: '#336699' }]) {
+    const p = project(src, ['rotate'], { bg, out: { size: 48 } });
+    const f = rasterize(E.frameState(p, 0.2, E.layout(p)), [src]);
+    let minA = 255;
+    for (let i = 3; i < f.length; i += 4) minA = Math.min(minA, f[i]);
+    assert.equal(minA, 255, bg.type);
+  }
+});

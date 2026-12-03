@@ -233,6 +233,8 @@ input[type=range]:focus-visible{outline:3px solid var(--brand);outline-offset:2p
 .imgs li:focus-visible{outline:3px solid var(--brand);outline-offset:2px}
 .imgs .add{display:grid;place-items:center;cursor:pointer;border-style:dashed;color:var(--muted)}
 
+#matte-box.muted .seg,#matte-box.muted .row{opacity:.55}
+
 /* Profile */
 .profiles{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-bottom:14px}
 .profiles button{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--surface-2);cursor:pointer;text-align:left;color:var(--text)}

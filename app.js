@@ -231,6 +231,8 @@ document.addEventListener('paste', e => {
 // ============================================================ Zmiany i podgląd
 let changeHooks = [];
 export const onChange = fn => changeHooks.push(fn);
+const langHooks = [];
+export const onLang = fn => langHooks.push(fn);
 /** Po każdej zmianie ustawień: nowy układ, przerysowanie, odświeżenie zależnych pól. */
 export function changed() {
   S.L = E.layout(S.P);
@@ -781,6 +783,161 @@ $('dl').onclick = () => runExport('gif', async (token, progress) => {
   return r;
 });
 
+// ============================================================ Tekst
+const setVal = (id, v) => { const el = $(id); if (document.activeElement !== el && el.value !== String(v)) el.value = v; if (el.type === 'range') syncRange(el); };
+const setSeg = (name, v) => $$('input[name=' + name + ']').forEach(r => { r.checked = r.value === v; });
+function bindSeg(name, apply) {
+  $$('input[name=' + name + ']').forEach(r => r.addEventListener('change', () => { if (r.checked) { apply(r.value); changed(); } }));
+}
+function syncText() {
+  const T = S.P.text;
+  setVal('tx-top', T.top); setVal('tx-bottom', T.bottom); setVal('tx-free', T.free);
+  setVal('tx-fx', T.fx); $('tx-fx-o').textContent = T.fx + '%';
+  setVal('tx-fy', T.fy); $('tx-fy-o').textContent = T.fy + '%';
+  setVal('tx-size', T.size); $('tx-size-o').textContent = T.size + '%';
+  setVal('tx-strokew', T.strokeW); $('tx-strokew-o').textContent = T.strokeW + '%';
+  setVal('tx-color', T.color); setVal('tx-stroke', T.stroke);
+  $('tx-upper').checked = !!T.upper;
+  setVal('tx-anim', T.anim);
+  setSeg('txfont', T.font);
+  $('tx-pos').hidden = !String(T.free || '').trim();
+}
+for (const [id, key, num] of [['tx-top', 'top'], ['tx-bottom', 'bottom'], ['tx-free', 'free'], ['tx-fx', 'fx', 1], ['tx-fy', 'fy', 1], ['tx-size', 'size', 1], ['tx-strokew', 'strokeW', 1], ['tx-color', 'color'], ['tx-stroke', 'stroke']]) {
+  $(id).addEventListener('input', e => { S.P.text[key] = num ? +e.target.value : e.target.value; changed(); });
+}
+$('tx-upper').addEventListener('change', e => { S.P.text.upper = e.target.checked; changed(); });
+$('tx-anim').addEventListener('change', e => { S.P.text.anim = e.target.value; changed(); });
+bindSeg('txfont', v => { S.P.text.font = v; });
+Text.loadFonts(document.fonts).then(() => { S.dirty = true; loopDirty = true; });
+
+// ============================================================ Kadr, tło, przezroczystość
+const MATTES = { dark: '#313338', light: '#ffffff', twitch: '#18181b' };
+function syncFrame() {
+  const F = S.P.frame, B = S.P.bg, Mt = S.P.matte;
+  setSeg('fraspect', F.aspect); setSeg('frfit', F.fit);
+  $('fr-circle').checked = !!F.circle;
+  setVal('fr-pad', F.pad); $('fr-pad-o').textContent = F.pad + '%';
+  $('fr-autofit').checked = !!F.autoFit;
+  $('fr-fit-info').textContent = !F.autoFit || !S.L ? '' : S.L.fit < 0.995 ? t('fitInfo', { p: Math.round(S.L.fit * 100) }) : t('fitNone');
+  $('crop-reset').hidden = !S.P.images.some(i => i.crop);
+  setSeg('bgtype', B.type);
+  setVal('bg-color', B.color);
+  $('bg-color-row').hidden = B.type !== 'color';
+  setSeg('matte', Mt.preset);
+  setVal('matte-color', Mt.color);
+  $('matte-color-row').hidden = Mt.preset !== 'custom';
+  const transp = hasTransparency(S.P);
+  $('matte-box').classList.toggle('muted', !transp);
+  $('matte-hint').textContent = transp ? (LANG === 'en' ? EN.matteHint : PL_MATTE) : t('matteNA');
+}
+const PL_MATTE = $('matte-hint').textContent;
+bindSeg('fraspect', v => { S.P.frame.aspect = v; });
+bindSeg('frfit', v => { S.P.frame.fit = v; });
+bindSeg('bgtype', v => { S.P.bg.type = v; });
+bindSeg('matte', v => { S.P.matte.preset = v; if (MATTES[v]) S.P.matte.color = MATTES[v]; });
+$('fr-circle').addEventListener('change', e => { S.P.frame.circle = e.target.checked; changed(); });
+$('fr-autofit').addEventListener('change', e => { S.P.frame.autoFit = e.target.checked; changed(); });
+$('fr-pad').addEventListener('input', e => { S.P.frame.pad = +e.target.value; changed(); });
+$('bg-color').addEventListener('input', e => { S.P.bg.color = e.target.value; changed(); });
+$('matte-color').addEventListener('input', e => { S.P.matte.color = e.target.value; S.P.matte.preset = 'custom'; changed(); });
+$('crop-reset').onclick = () => { S.P.images.forEach(i => { i.crop = null; }); changed(); };
+onChange(() => { syncText(); syncFrame(); });
+onLang(() => { if (S.L) { syncText(); syncFrame(); } });
+
+// okno przycinania
+const crop = { i: 0, c: null, lock: null };
+function cropLock() {
+  const a = E.ASPECTS[S.P.frame.aspect], img = S.P.images[crop.i];
+  return S.P.frame.fit === 'cover' && a ? a * img.h / img.w : null; // proporcja w ułamkach: w / h
+}
+function openCrop(i) {
+  crop.i = Math.max(0, Math.min(S.P.images.length - 1, i));
+  const img = S.P.images[crop.i], src = S.sources[crop.i];
+  const cp = E.cropPx(img, S.P);
+  crop.c = { x: cp.x / img.w, y: cp.y / img.h, w: cp.w / img.w, h: cp.h / img.h };
+  crop.lock = cropLock();
+  const c = $('crop-c');
+  c.width = src.width; c.height = src.height;
+  c.getContext('2d').drawImage(src, 0, 0);
+  $('crop-pick').hidden = S.P.images.length < 2;
+  $('crop-which').textContent = t('cropWhich', { i: crop.i + 1, n: S.P.images.length });
+  $('crop-box').classList.toggle('round', !!S.P.frame.circle && !!crop.lock && Math.abs(crop.lock * img.w / img.h - 1) < 0.01);
+  if (!$('crop-dlg').open) $('crop-dlg').showModal();
+  requestAnimationFrame(drawCropBox);
+}
+function drawCropBox() {
+  const c = $('crop-c'), b = $('crop-box'), cw = c.clientWidth, ch = c.clientHeight, q = crop.c;
+  b.style.left = q.x * cw + 'px'; b.style.top = q.y * ch + 'px';
+  b.style.width = q.w * cw + 'px'; b.style.height = q.h * ch + 'px';
+  const img = S.P.images[crop.i];
+  b.setAttribute('aria-valuetext', Math.round(q.w * img.w) + ' × ' + Math.round(q.h * img.h) + ' px');
+}
+/** Poprawia wycinek: minimalny rozmiar, proporcje (gdy zablokowane), mieści się w obrazku. */
+function clampCrop(q, anchor) {
+  let { x, y, w, h } = q;
+  w = Math.max(0.05, Math.min(1, w)); h = Math.max(0.05, Math.min(1, h));
+  if (crop.lock) {
+    h = w / crop.lock;
+    if (h > 1) { h = 1; w = crop.lock; }
+    if (w > 1) { w = 1; h = 1 / crop.lock; }
+  }
+  if (anchor) { if (anchor.includes('w')) x = q.x + q.w - w; if (anchor.includes('n')) y = q.y + q.h - h; }
+  x = Math.max(0, Math.min(1 - w, x)); y = Math.max(0, Math.min(1 - h, y));
+  return { x, y, w, h };
+}
+$('crop-open').onclick = () => {
+  const n = E.frameCount(S.P);
+  openCrop(E.slideAt(S.P, S.frame / n).i);
+};
+$('crop-prev').onclick = () => openCrop((crop.i - 1 + S.P.images.length) % S.P.images.length);
+$('crop-next').onclick = () => openCrop((crop.i + 1) % S.P.images.length);
+$('crop-full').onclick = () => {
+  const img = S.P.images[crop.i];
+  const d = crop.lock ? E.defaultCrop(img.w, img.h, crop.lock * img.w / img.h) : { x: 0, y: 0, w: 1, h: 1 };
+  crop.c = d; drawCropBox();
+};
+$('crop-ok').onclick = () => {
+  const img = S.P.images[crop.i], q = crop.c;
+  img.crop = q.x < 0.001 && q.y < 0.001 && q.w > 0.999 && q.h > 0.999 ? null : q;
+  $('crop-dlg').close();
+  changed();
+  toast(t('cropped', { w: Math.round(q.w * img.w), h: Math.round(q.h * img.h) }));
+};
+$$('[data-close]').forEach(b => b.addEventListener('click', () => b.closest('dialog').close()));
+(() => {
+  const box = $('crop-box');
+  let d = null;
+  box.addEventListener('pointerdown', e => {
+    e.preventDefault();
+    box.setPointerCapture(e.pointerId);
+    const c = $('crop-c');
+    d = { id: e.pointerId, h: e.target.dataset.h || null, x: e.clientX, y: e.clientY, q: Object.assign({}, crop.c), cw: c.clientWidth, ch: c.clientHeight };
+  });
+  box.addEventListener('pointermove', e => {
+    if (!d || e.pointerId !== d.id) return;
+    const dx = (e.clientX - d.x) / d.cw, dy = (e.clientY - d.y) / d.ch, q = d.q;
+    if (!d.h) crop.c = clampCrop({ x: q.x + dx, y: q.y + dy, w: q.w, h: q.h });
+    else {
+      const w = d.h.includes('e') ? q.w + dx : q.w - dx, h = d.h.includes('s') ? q.h + dy : q.h - dy;
+      const nx = d.h.includes('w') ? q.x + q.w - w : q.x, ny = d.h.includes('n') ? q.y + q.h - h : q.y;
+      crop.c = clampCrop({ x: Math.max(0, nx), y: Math.max(0, ny), w: Math.min(w, d.h.includes('w') ? q.x + q.w : 1 - q.x), h: Math.min(h, d.h.includes('n') ? q.y + q.h : 1 - q.y) }, d.h);
+    }
+    drawCropBox();
+  });
+  const end = e => { if (d && e.pointerId === d.id) d = null; };
+  box.addEventListener('pointerup', end);
+  box.addEventListener('pointercancel', end);
+  box.addEventListener('keydown', e => {
+    const k = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+    if (!k) return;
+    e.preventDefault();
+    const st = 0.01, q = crop.c;
+    crop.c = e.shiftKey ? clampCrop({ x: q.x, y: q.y, w: q.w + k[0] * st, h: q.h + (crop.lock ? 0 : k[1] * st) }) : clampCrop({ x: q.x + k[0] * st, y: q.y + k[1] * st, w: q.w, h: q.h });
+    drawCropBox();
+  });
+  window.addEventListener('resize', () => { if ($('crop-dlg').open) drawCropBox(); });
+})();
+
 // ============================================================ Tłumaczenie strony
 const PL = { text: new Map(), al: new Map(), title: new Map(), ph: new Map() };
 function captureLang() {
@@ -792,8 +949,6 @@ function captureLang() {
   const md = document.querySelector('meta[name=description]');
   PL.desc = md ? md.getAttribute('content') : '';
 }
-const langHooks = [];
-export const onLang = fn => langHooks.push(fn);
 function applyLang() {
   const en = LANG === 'en';
   document.documentElement.lang = LANG;

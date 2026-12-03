@@ -32,10 +32,32 @@ export const EN = {
   why3H: 'Works in airplane mode', why3P: 'Open OwnGIF, switch on airplane mode and keep creating. It works because nothing has to go over the internet.',
   footFree: 'free and open source (MIT)', footSrc: 'source code', footBy: 'Made by',
   dropOver: 'Drop to add the image',
-  presetsH: 'Presets', layersH: 'Your effects', exH: 'Or try an example'
+  presetsH: 'Presets', layersH: 'Your effects', exH: 'Or try an example',
+  tabText: 'Text', tabFrame: 'Frame & background',
+  txTop: 'Top text', txTopPh: 'e.g. WHEN THE COFFEE KICKS IN', txBottom: 'Bottom text', txBottomPh: 'e.g. ZAŻÓŁĆ GĘŚLĄ JAŹŃ',
+  txFree: 'Text anywhere', txX: 'Horizontal', txY: 'Vertical', txFont: 'Font', txSize: 'Size', txColor: 'Colour', txStroke: 'Outline',
+  txStrokeW: 'Outline width', txUpper: 'UPPERCASE (meme style)', txAnim: 'Text animation', taNone: 'none', taSame: 'like the image (same effects)',
+  taPulse: 'pulse', taShake: 'shake', taBounce: 'bounce', taAppear: 'appear',
+  txHint: 'Fonts with Polish and other accented characters are built into the app (SIL OFL licence), so the text looks the same on every device.',
+  frAspect: 'Frame aspect ratio', frAuto: 'like the image', frFit: 'Fit', frContain: 'fit the whole image', frCover: 'fill the frame',
+  cropOpen: 'Crop the image…', cropReset: 'Undo crop', frCircle: 'Circle mask (emotes, avatars)', frPad: 'Inner margin',
+  frAutoFit: 'Keep the motion inside the frame (spins and bounces won’t go over the edge)',
+  bgH: 'Background', bgTransparent: 'transparent', bgColor: 'colour', bgBlur: 'blurred image', bgColorPick: 'Background colour',
+  matteH: 'Colour behind the edges',
+  matteHint: 'GIF only has fully transparent or fully opaque pixels, so soft PNG edges are blended with the background the GIF will be shown on – pick your chat theme and there will be no light or dark fringe.',
+  matteDark: 'dark Discord', matteLight: 'light Discord', matteTwitch: 'dark Twitch', matteCustom: 'custom', matteColor: 'Custom colour',
+  cropH: 'Crop the image', close: 'Close', prevImg: 'Previous image', nextImg: 'Next image',
+  cropBoxL: 'Crop area – arrows: move, Shift+arrows: resize',
+  cropHint: 'Drag the frame or its corners. Keyboard: arrows move it, Shift + arrows resize it.',
+  cropFull: 'Whole image', cropOk: 'Crop'
 };
 
 export const M = {
+  fitInfo: ['Obrazek zmniejszony do {p}%, żeby ruch nie wychodził poza kadr.', 'The image is scaled to {p}% so the motion stays inside the frame.'],
+  fitNone: ['Ruch mieści się w kadrze bez zmniejszania.', 'The motion fits inside the frame without scaling.'],
+  matteNA: ['Tło jest pełne, więc ten kolor nie ma znaczenia (GIF nie ma przezroczystości).', 'The background is solid, so this colour does not matter (the GIF has no transparency).'],
+  cropWhich: ['Obrazek {i} z {n}', 'Image {i} of {n}'],
+  cropped: ['Przycięto do {w} × {h} px', 'Cropped to {w} × {h} px'],
   emptyLayers: ['Brak efektów – dodaj efekt albo wybierz zestaw.', 'No effects – add one or pick a preset.'],
   p_s: ['Siła', 'Strength'], p_n: ['Liczba cykli', 'Cycles'], p_dir: ['Kierunek', 'Direction'], p_mode: ['Tryb', 'Mode'],
   p_ease: ['Krzywa ruchu', 'Easing'], p_squash: ['Spłaszczenie przy lądowaniu', 'Squash on landing'],

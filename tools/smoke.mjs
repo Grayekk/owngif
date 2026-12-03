@@ -104,6 +104,35 @@ try {
   await page.selectOption('#fx-add', 'rotate');
   await page.click('#fx-add-go');
 
+  // tekst z polskimi znakami
+  await page.click('#tab-text');
+  const before = await pvPixels(page);
+  await page.fill('#tx-top', 'zażółć gęślą jaźń');
+  await page.fill('#tx-bottom', 'ŹDŹBŁO');
+  await page.waitForTimeout(300);
+  ok(await pvPixels(page) > before, 'napis górny i dolny w podglądzie');
+  ok(await page.evaluate(() => document.fonts.check('40px "OwnGIF Anton"', 'ąćęłńóśźż')), 'czcionka Anton z polskimi znakami załadowana');
+  await page.selectOption('#tx-anim', 'shake');
+
+  // kadr i tło
+  await page.click('#tab-frame');
+  await page.check('input[name=bgtype][value=color]', { force: true });
+  ok(await page.locator('#bg-color-row').isVisible(), 'tło: kolor – wybór koloru widoczny');
+  await page.check('input[name=bgtype][value=transparent]', { force: true });
+  await page.check('#fr-circle', { force: true });
+  await page.check('input[name=fraspect][value="auto"]', { force: true });
+  await page.click('#crop-open');
+  await page.waitForSelector('#crop-dlg[open]');
+  await page.locator('#crop-box').focus();
+  for (let i = 0; i < 20; i++) await page.keyboard.press('Shift+ArrowLeft');
+  await page.click('#crop-ok');
+  ok(/^128 × 1\d\d$/.test(await page.textContent('#pv-size')) || /^\d+ × 128$/.test(await page.textContent('#pv-size')), 'przycięcie (proporcje „jak obrazek”) zmienia kadr: ' + await page.textContent('#pv-size'));
+  ok(await page.locator('#crop-reset').isVisible(), 'przycisk „Cofnij przycięcie”');
+  await page.click('#crop-reset');
+  await page.check('input[name=fraspect][value="1:1"]', { force: true });
+  ok((await page.textContent('#fr-fit-info')).includes('%') , 'informacja o „zmieść ruch w kadrze”');
+  if (SHOTS) await page.screenshot({ path: join(SHOTS, 'text-frame.png') });
+
   // eksport GIF
   await page.click('#tab-save');
   const gif = await download(page, '#dl');
@@ -112,6 +141,13 @@ try {
   ok(g.frames === 40 && g.loop === 0, 'GIF: 40 klatek, pętla bez końca');
   ok(gif.bytes.length < 256 * 1024, 'GIF mniejszy niż 256 KiB (' + gif.bytes.length + ' B)');
   ok(await page.locator('#result img').count() === 1, 'wynik pokazany w podglądzie');
+  ok(g.transparent.every(Boolean), 'GIF z maską koła ma przezroczystość');
+  // napis jest w pliku: GIF z napisem waży więcej niż bez niego (Worker ma czcionki)
+  const withText = gif.bytes.length;
+  await page.click('#tab-text'); await page.fill('#tx-top', ''); await page.fill('#tx-bottom', '');
+  await page.click('#tab-save');
+  const noText = await download(page, '#dl');
+  ok(withText > noText.bytes.length * 1.05, `napis trafia do GIF-a (${withText} B z napisem, ${noText.bytes.length} B bez)`);
   await writeFile(join(FIX, gif.name), gif.bytes);
 
   // klawiatura: spacja zatrzymuje podgląd
