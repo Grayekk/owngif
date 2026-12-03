@@ -2,6 +2,11 @@
 
 Wszystkie istotne zmiany w tym projekcie. Format: [Keep a Changelog](https://keepachangelog.com/pl/1.1.0/), wersje: [Semantic Versioning](https://semver.org/lang/pl/).
 
+## [1.0.2] - 2026-12-04
+
+### Poprawione
+- Przycisk × na miniaturze obrazka znowu usuwa obrazek myszą i palcem (wcześniej przechwytywało go przeciąganie).
+
 ## [1.0.1] - 2026-12-03
 
 ### Zmienione
@@ -69,5 +74,6 @@ Wszystkie istotne zmiany w tym projekcie. Format: [Keep a Changelog](https://kee
   - `node --test`: silnik, płynność pętli, prawdziwe GIF-y, profile, projekty.
   - Testy w przeglądarce (Playwright).
 
+[1.0.2]: https://github.com/Grayekk/owngif/compare/v1.0.1...v1.0.2
 [1.0.1]: https://github.com/Grayekk/owngif/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/Grayekk/owngif/releases/tag/v1.0.0

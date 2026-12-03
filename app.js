@@ -423,7 +423,9 @@ export function sortable(list, itemSel, handleSel, onMove, axis = 'y') {
   list.addEventListener('pointerdown', e => {
     const h = e.target.closest(handleSel);
     if (!h || !list.contains(h) || e.button > 0) return;
-    if (e.target.closest('button') && e.target.closest('button') !== h && !h.matches('li')) return;
+    // przycisk wewnątrz elementu (np. „usuń” na miniaturze) – zwykłe kliknięcie, bez przechwytywania wskaźnika
+    const btn = e.target.closest('button');
+    if (btn && btn !== h) return;
     const item = h.closest(itemSel);
     drag = { item, from: $$(itemSel, list).indexOf(item), id: e.pointerId, x: e.clientX, y: e.clientY, started: false, target: null };
     h.setPointerCapture(e.pointerId);

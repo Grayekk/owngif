@@ -1,6 +1,6 @@
 {
   "name": "owngif",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "OwnGIF – darmowy kreator animowanych GIF-ów działający w 100% lokalnie w przeglądarce. Narzędzia deweloperskie i testy (nic z node_modules nie trafia na stronę – biblioteki strony są w vendor/).",
   "scripts": {
     "test": "node --test \"test/*.test.js\"",

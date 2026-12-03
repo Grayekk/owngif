@@ -223,6 +223,13 @@ try {
   await p5.locator('#imgs li[data-i="0"]').focus();
   await p5.keyboard.press('ArrowRight');
   ok((await p5.evaluate(() => window.OwnGIF.S.P.images.map(i => i.name)))[1] === 'zdjęcie-telefon.jpg', 'kolejność slajdów strzałką');
+  // usuwanie obrazka myszą (przycisk × na miniaturze) i ponowne dodanie
+  await p5.click('#imgs li[data-i="2"] [data-rm-img]');
+  ok(await p5.evaluate(() => window.OwnGIF.S.P.images.length) === 2, 'przycisk × usuwa obrazek');
+  await p5.setInputFiles('#file', [fJpeg, fSmiley, fPhoto]);
+  await p5.waitForFunction(() => window.OwnGIF.S.P.images.length === 3);
+  await p5.locator('#imgs li[data-i="0"]').focus();
+  await p5.keyboard.press('ArrowRight');
   await p5.click('#sl-trans input[value="slide"]', { force: true });
   await p5.locator('#sl-per').fill('1');
   ok(await p5.evaluate(() => window.OwnGIF.E.loopDuration(window.OwnGIF.S.P)) === 3, 'pętla = 3 slajdy × 1 s');
